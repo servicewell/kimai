@@ -2,6 +2,50 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file source-language="en" target-language="en" datatype="plaintext" original="messages.en.xlf">
     <body>
+      <trans-unit id="outlook.booking_lane" resname="outlook.booking_lane">
+        <source>outlook.booking_lane</source>
+        <target>Calendar</target>
+      </trans-unit>
+      <trans-unit id="outlook.time_lane" resname="outlook.time_lane">
+        <source>outlook.time_lane</source>
+        <target>Recorded time</target>
+      </trans-unit>
+      <trans-unit id="outlook.show" resname="outlook.show">
+        <source>outlook.show</source>
+        <target>Show Outlook meetings</target>
+      </trans-unit>
+      <trans-unit id="outlook.connect" resname="outlook.connect">
+        <source>outlook.connect</source>
+        <target>Connect Outlook</target>
+      </trans-unit>
+      <trans-unit id="outlook.disconnect" resname="outlook.disconnect">
+        <source>outlook.disconnect</source>
+        <target>Disconnect Outlook</target>
+      </trans-unit>
+      <trans-unit id="outlook.customer_suggestion" resname="outlook.customer_suggestion">
+        <source>outlook.customer_suggestion</source>
+        <target>Suggested from your previous customer choices for this organizer’s email domain.</target>
+      </trans-unit>
+      <trans-unit id="outlook.remember" resname="outlook.remember">
+        <source>outlook.remember</source>
+        <target>Remember this customer, project and activity for this meeting series</target>
+      </trans-unit>
+      <trans-unit id="outlook.busy" resname="outlook.busy">
+        <source>outlook.busy</source>
+        <target>Busy</target>
+      </trans-unit>
+      <trans-unit id="outlook.record" resname="outlook.record">
+        <source>outlook.record</source>
+        <target>Record time</target>
+      </trans-unit>
+      <trans-unit id="outlook.recorded" resname="outlook.recorded">
+        <source>outlook.recorded</source>
+        <target>Recorded</target>
+      </trans-unit>
+      <trans-unit id="outlook.unavailable" resname="outlook.unavailable">
+        <source>outlook.unavailable</source>
+        <target>Outlook could not load. Retry or reconnect your calendar.</target>
+      </trans-unit>
       <trans-unit id="N7mikjJ" resname="time_tracking" xml:space="preserve">
         <source>Time Tracking</source>
         <target state="translated">Time Tracking</target>

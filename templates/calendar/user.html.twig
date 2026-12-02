@@ -2,6 +2,22 @@
 {% block main %}
     <div class="row">
         <div class="col-12 col-md-4 col-lg-3 order-last d-print-none">
+            {% if outlook_enabled %}
+                <section class="card card-body mb-3">
+                    {% if outlook_connected %}
+                        <label class="form-check form-switch">
+                            <input id="outlook-visible" class="form-check-input" type="checkbox" checked data-feed="{{ path('outlook_events') }}" data-time="{{ 'outlook.time_lane'|trans }}" data-short-time="{{ 'time'|trans }}" data-bookings="{{ 'outlook.booking_lane'|trans }}" data-record="{{ 'outlook.record'|trans }}">
+                            <span class="form-check-label">{{ 'outlook.show'|trans }}</span>
+                        </label>
+                        <p id="outlook-unavailable" class="text-warning" role="status" hidden>{{ 'outlook.unavailable'|trans }}</p>
+                    {% else %}
+                        <form method="post" action="{{ path('outlook_connect') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('outlook_account') }}">
+                            <button class="btn btn-outline-secondary" type="submit">{{ 'outlook.connect'|trans }}</button>
+                        </form>
+                    {% endif %}
+                </section>
+            {% endif %}
             {% if form is not null %}
                 {% embed '@theme/embeds/card.html.twig' %}
                     {% block box_class %}{{ form.user is defined and form.user.vars.choices|length > 1 ? 'd-none d-md-block' : 'd-none' }}{% endblock %}

@@ -30,7 +30,8 @@ const calendarSource = fs.readFileSync(path.join(root, 'assets/js/widgets/KimaiC
 function createCalendar(now, dates, timezone = 'UTC', clipboard) {
     const headers = new Map(dates.map(date => [date, {
         dataset: { date },
-        appendChild(element) { this.total = element.textContent; },
+        querySelector() { return null; },
+        insertBefore(element) { this.total = element.textContent; },
     }]));
     const document = {
         querySelectorAll(selector) {

@@ -73,7 +73,11 @@ if (($argv[1] ?? '') === 'seed') {
         $entry->setHourlyRate(9876);
         $entry->addTag($tag);
         $manager->persist($entry);
+        $manager->persist(new App\Entity\OutlookRecording($owner, hash('sha256', 'fixture-occurrence'), $entry));
     }
+    $connection = new App\Entity\OutlookConnection($user, hash('sha256', 'fixture-mailbox'), 'PRODUCTION_SENTINEL encrypted grant');
+    $connection->remember('fixture-series', 1, 1, 1);
+    $manager->persist($connection);
     $token = new App\Entity\AccessToken($user, 'PRODUCTION_SENTINEL access token');
     $token->setName('PRODUCTION_SENTINEL token name');
     $manager->persist($token);
@@ -102,6 +106,12 @@ if (($argv[1] ?? '') === 'seed') {
     }
     echo "Synthetic source fixture created.\n";
     exit;
+}
+
+foreach (['kimai2_outlook_connection', 'kimai2_outlook_recording'] as $table) {
+    if ((int) $db->fetchOne('SELECT COUNT(*) FROM ' . $table) !== 0) {
+        throw new RuntimeException('Outlook data survived sanitization.');
+    }
 }
 
 if (($argv[1] ?? '') === 'assert-business') {

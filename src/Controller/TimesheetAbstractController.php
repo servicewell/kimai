@@ -483,9 +483,15 @@ abstract class TimesheetAbstractController extends AbstractController
      */
     protected function generateCreateForm(Timesheet $entry, string $formClass, string $action): FormInterface
     {
+        return $this->createForm($formClass, $entry, $this->getCreateFormOptions($entry, $action));
+    }
+
+    /** @return array<string, mixed> */
+    protected function getCreateFormOptions(Timesheet $entry, string $action): array
+    {
         $mode = $this->getTrackingMode();
 
-        return $this->createForm($formClass, $entry, [
+        return [
             'action' => $action,
             'include_rate' => $this->isGranted('edit_rate', $entry),
             'include_exported' => $this->isGranted('edit_export', $entry),
@@ -498,7 +504,7 @@ abstract class TimesheetAbstractController extends AbstractController
             'timezone' => $this->getDateTimeFactory()->getTimezone(),
             'customer' => true,
             'create_activity' => $this->isGranted('create_activity'),
-        ]);
+        ];
     }
 
     private function getEditForm(Timesheet $entry): FormInterface

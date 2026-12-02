@@ -9,6 +9,7 @@
 
 namespace App\Controller;
 
+use App\Calendar\OutlookAccounts;
 use App\Entity\AccessToken;
 use App\Entity\User;
 use App\Entity\UserPreference;
@@ -377,7 +378,8 @@ final class ProfileController extends AbstractController
         User $profile,
         Request $request,
         EventDispatcherInterface $dispatcher,
-        UserRepository $userRepository
+        UserRepository $userRepository,
+        OutlookAccounts $outlookAccounts
     ): Response
     {
         // we need to prepare the user preferences, which is done via an EventSubscriber
@@ -425,7 +427,8 @@ final class ProfileController extends AbstractController
             'page_setup' => $this->getPageSetup($profile, 'settings'),
             'user' => $profile,
             'form' => $form->createView(),
-            'sections' => $sections
+            'sections' => $sections,
+            'outlook_connected' => $this->getUser()->getId() === $profile->getId() && $outlookAccounts->connection($profile) !== null,
         ]);
     }
 

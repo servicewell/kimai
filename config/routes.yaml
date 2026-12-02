@@ -5,6 +5,11 @@ home:
         route: homepage
         permanent: true
 
+outlook_callback:
+    path: /auth/outlook/callback
+    controller: App\Controller\OutlookController::callback
+    methods: [GET]
+
 # SF DefaultAuthenticationSuccessHandler uses /login as default target
 loginFallback:
     path: /login

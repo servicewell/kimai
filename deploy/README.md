@@ -38,6 +38,48 @@ This creates or updates that account, enables SAML authentication, removes its l
 
 ## Entra configuration
 
+### Optional personal Outlook calendar
+
+Both deployments use the single-tenant **Kimai Outlook** registration in Service Well AB,
+the Microsoft 365 tenant for the work mailboxes. The **Kimai** registration in Service
+Well Azure handles SAML sign-in. Configure these **Web** redirect URIs on **Kimai Outlook**
+and create one client secret per deployment.
+
+| Deployment | Web redirect URI | Client secret name | Private environment file |
+| --- | --- | --- | --- |
+| Local | `https://localhost:8443/auth/outlook/callback` | `Kimai Outlook Local` | `deploy/.env` |
+| Production | `https://time.servicewell.se/auth/outlook/callback` | `Kimai Outlook Production` | `deploy/.env.production` on the production host |
+
+Configure delegated Microsoft Graph **Calendars.ReadBasic** and allow consent according to tenant
+policy. Kimai also requests **offline_access** to renew the user's connection.
+
+The example environments use the mailbox tenant and Outlook application IDs for
+`OUTLOOK_TENANT_ID` and `OUTLOOK_CLIENT_ID`. Existing deployments can copy them to their private
+environment file. Set `OUTLOOK_CLIENT_SECRET` to that deployment's secret value and
+recreate its Kimai container. An empty secret keeps the integration disabled.
+The two credentials authenticate the same app and can be rotated independently. Calendar
+access requires user consent. Keep `APP_SECRET` stable, as it protects stored credentials.
+After rotating that encryption secret, disconnect and reconnect each calendar.
+
+If the production Outlook settings are supplied as a separate private
+`.env.outlook.production` file, place it next to the server's existing `.env.production`.
+Pass both files to Compose, in this order, when deploying the release:
+
+```sh
+docker compose --env-file .env.production --env-file .env.outlook.production -f compose.yaml -f compose.production.yaml up -d --wait
+```
+
+Open your own calendar and choose **Connect Outlook**. Choose the work mailbox whose
+primary email matches your Kimai email. Timed meetings appear in the visible interval.
+In day and week views, each day shows recorded time on the left and calendar bookings on
+the right. Click a completed meeting with a remembered series assignment to record its
+time directly. Other meetings open the time-entry dialog, where you can choose the
+customer, project and activity and optionally remember them for the series.
+Choose **Disconnect Outlook** in your profile preferences to delete the credentials and
+series choices. Recorded entries are retained.
+
+### SAML sign-in
+
 The examples contain this fork's public tenant/application identifiers. They contain no client secret. Set `ENTRA_TENANT_ID` and `ENTRA_APPLICATION_ID` for the Enterprise Application you intend to use.
 
 Both environments use the same SAML Entity ID, configured by `SAML_ENTITY_ID`. Register both reply URLs in that Enterprise Application:
