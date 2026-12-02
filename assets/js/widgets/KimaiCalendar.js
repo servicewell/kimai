@@ -615,7 +615,7 @@ export default class KimaiCalendar {
             const warning = document.getElementById('outlook-unavailable');
             const source = this.calendar.addEventSource({
                 id: 'outlook', editable: false,
-                color: '#155a8a', textColor: '#ffffff',
+                classNames: ['outlook-booking'],
                 events: async (range) => {
                     if (!outlook.checked) {
                         return [];

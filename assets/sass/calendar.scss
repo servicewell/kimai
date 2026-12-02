@@ -135,6 +135,25 @@
     }
 }
 
+.fc .outlook-booking {
+    --fc-event-bg-color: #e6e6e6;
+    --fc-event-border-color: #707070;
+    --fc-event-text-color: var(--tblr-body-color);
+
+    background-color: var(--fc-event-bg-color);
+    border-left: 3px dashed var(--fc-event-border-color);
+
+    &.fc-daygrid-dot-event {
+        color: var(--fc-event-text-color);
+        padding-inline-start: 2px;
+    }
+}
+
+[data-bs-theme=dark] .fc .outlook-booking {
+    --fc-event-bg-color: #444;
+    --fc-event-border-color: #b6b6b6;
+}
+
 .outlook-tile {
     overflow: hidden;
     height: 100%;
