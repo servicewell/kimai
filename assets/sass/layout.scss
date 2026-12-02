@@ -40,6 +40,38 @@ h1.navbar-brand a {
     --tblr-navbar-brand-font-size: 1rem;
 }
 
+@include media-breakpoint-up(lg) {
+    .navbar-vertical.navbar-expand-lg.compact-menu {
+        $rail-width: 4rem;
+
+        ~ .navbar,
+        ~ .page-wrapper {
+            margin-inline-start: $rail-width;
+        }
+
+        // Reveal the normal menu over the page while navigating its destinations.
+        &:not(:has(.nav-item:hover, .nav-item:focus-within, .navbar-brand:focus-within)) {
+            width: $rail-width;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+
+            .navbar-brand {
+                overflow: hidden;
+                img { max-width: 100%; object-fit: contain; }
+            }
+
+            .nav-item > .dropdown-menu,
+            .nav-link.dropdown-toggle::after {
+                display: none;
+            }
+
+            .nav-link:has(.nav-link-icon) .nav-link-title {
+                @include visually-hidden();
+            }
+        }
+    }
+}
+
 /* user shortcuts dropdown */
 .user-shortcuts {
     .dropdown-menu-card {

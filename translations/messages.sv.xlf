@@ -646,6 +646,18 @@
         <source>recent.activities</source>
         <target state="translated">Starta om en av dina senaste aktiviteter</target>
       </trans-unit>
+      <trans-unit id="calendar.show_sidebar" resname="calendar.show_sidebar">
+        <source>calendar.show_sidebar</source>
+        <target>Visa sidopanel</target>
+      </trans-unit>
+      <trans-unit id="calendar.show_weekends" resname="calendar.show_weekends">
+        <source>calendar.show_weekends</source>
+        <target>Visa helger</target>
+      </trans-unit>
+      <trans-unit id="layout.compact_menu" resname="layout.compact_menu">
+        <source>layout.compact_menu</source>
+        <target>Kompakt meny</target>
+      </trans-unit>
       <trans-unit id="calendar.time_comparison" resname="calendar.time_comparison">
         <source>calendar.time_comparison</source>
         <target state="translated">Arbetad / registrerad tid</target>
