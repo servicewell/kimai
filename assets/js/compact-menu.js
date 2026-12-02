@@ -14,26 +14,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const menu = toggle.closest('.navbar-vertical');
-    const storageKey = 'kimai.compactMenu';
     const setCompact = (compact) => {
         menu.classList.toggle('compact-menu', compact);
         toggle.setAttribute('aria-pressed', String(compact));
     };
 
-    try {
-        setCompact(KimaiStorage.get(storageKey) === true);
-    } catch {
-        // The menu still works when browser storage is unavailable.
-    }
+    setCompact(KimaiStorage.getLayoutPreference('compactMenu', false));
     toggle.addEventListener('click', () => {
         const compact = !menu.classList.contains('compact-menu');
         setCompact(compact);
         document.dispatchEvent(new Event('kimai.navigation.resize'));
-        try {
-            KimaiStorage.set(storageKey, compact);
-        } catch {
-            // Keep the choice for the current page.
-        }
+        KimaiStorage.setLayoutPreference('compactMenu', compact);
     });
 
     // Tabler renders submenu controls as anchors without an href.

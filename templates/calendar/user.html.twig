@@ -232,24 +232,26 @@
                 },
             };
 
-            calendar = new KimaiCalendar(
-                kimai,
-                document.getElementById('{{ calendarSelector }}'),
-                Object.assign({}, calendarOptions, {{ config|json_encode|raw }})
-            );
-            calendar.render();
-
             const sidebar = document.getElementById('calendar-sidebar');
             const showSidebar = document.getElementById('calendar-show-sidebar');
             const showWeekends = document.getElementById('calendar-show-weekends');
-            showSidebar.checked = !sidebar.hidden;
-            showWeekends.checked = calendar.getCalendar().getOption('weekends');
+            const options = Object.assign({}, calendarOptions, {{ config|json_encode|raw }});
+            showSidebar.checked = KimaiStorage.getLayoutPreference('showCalendarSidebar', true);
+            sidebar.hidden = !showSidebar.checked;
+            options.showWeekends = KimaiStorage.getLayoutPreference('showCalendarWeekends', options.showWeekends);
+            showWeekends.checked = options.showWeekends;
+
+            calendar = new KimaiCalendar(kimai, document.getElementById('{{ calendarSelector }}'), options);
+            calendar.render();
+
             showSidebar.addEventListener('change', () => {
                 sidebar.hidden = !showSidebar.checked;
+                KimaiStorage.setLayoutPreference('showCalendarSidebar', showSidebar.checked);
                 calendar.getCalendar().updateSize();
             });
             showWeekends.addEventListener('change', () => {
                 calendar.getCalendar().setOption('weekends', showWeekends.checked);
+                KimaiStorage.setLayoutPreference('showCalendarWeekends', showWeekends.checked);
             });
             showSidebar.disabled = false;
             showWeekends.disabled = false;

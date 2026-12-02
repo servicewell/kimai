@@ -2,6 +2,7 @@
 
 {% block body_start %}
     data-title="{{- get_title()|e('html_attr') -}}"
+    {% if app.user is not null %}data-layout-preference-scope="{{ app.request.basePath }}/users/{{ app.user.id }}"{% endif %}
 {%- endblock -%}
 
 {% block after_body_start %}
