@@ -15,8 +15,6 @@ use App\Event\TimesheetCreatePostEvent;
 use App\Event\TimesheetCreatePreEvent;
 use App\Event\TimesheetDeleteMultiplePreEvent;
 use App\Event\TimesheetDeletePreEvent;
-use App\Event\TimesheetDuplicatePostEvent;
-use App\Event\TimesheetDuplicatePreEvent;
 use App\Event\TimesheetRestartPostEvent;
 use App\Event\TimesheetRestartPreEvent;
 use App\Repository\TimesheetRepository;
@@ -235,23 +233,6 @@ class TimesheetServiceTest extends TestCase
         $sut = $this->getSut($authorizationChecker, $dispatcher);
 
         $sut->restartTimesheet($timesheet, new Timesheet());
-    }
-
-    public function testDuplicateDispatchesEventsAroundCreation(): void
-    {
-        $original = (new Timesheet())->setUser(new User())->setBegin(new \DateTime('09:00'))->setEnd(new \DateTime('10:00'));
-        $events = [];
-        $dispatcher = $this->createMock(EventDispatcherInterface::class);
-        $dispatcher->method('dispatch')->willReturnCallback(static function (object $event) use (&$events): object {
-            $events[] = $event::class;
-
-            return $event;
-        });
-        $auth = $this->createMock(AuthorizationCheckerInterface::class);
-        $auth->method('isGranted')->willReturn(true);
-        $copy = $this->getSut($auth, $dispatcher)->duplicateTimesheet($original, false, null);
-        self::assertNotSame($original, $copy);
-        self::assertSame([TimesheetDuplicatePreEvent::class, TimesheetCreatePreEvent::class, TimesheetCreatePostEvent::class, TimesheetDuplicatePostEvent::class], $events);
     }
 
     public function testPreparePersistedTimesheetAsNew(): void

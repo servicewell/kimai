@@ -12,16 +12,6 @@
     cursor: grab;
 }
 
-#timesheet_calendar.calendar-copy-drag,
-#timesheet_calendar.calendar-copy-drag * {
-    cursor: copy;
-}
-
-// FullCalendar hides the source's wrapper when it renders the draggable preview.
-#timesheet_calendar.calendar-copy-drag .calendar-drag-source {
-    visibility: visible;
-}
-
 .calendar-customer-color {
     width: .65rem;
     height: .65rem;

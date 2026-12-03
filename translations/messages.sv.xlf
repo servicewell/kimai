@@ -1794,18 +1794,6 @@
         <source>copy</source>
         <target state="translated">Skapa kopia</target>
       </trans-unit>
-      <trans-unit id="calendar.quick_copy" resname="calendar.quick_copy">
-        <source>calendar.quick_copy</source>
-        <target state="translated">Skapa kopia direkt</target>
-      </trans-unit>
-      <trans-unit id="calendar.copy_created" resname="calendar.copy_created">
-        <source>calendar.copy_created</source>
-        <target state="translated">Kopian har skapats</target>
-      </trans-unit>
-      <trans-unit id="calendar.copy_failed" resname="calendar.copy_failed">
-        <source>calendar.copy_failed</source>
-        <target state="translated">Kopian kunde inte skapas</target>
-      </trans-unit>
       <trans-unit id="split_timesheet" resname="split_timesheet">
         <source>Split</source>
         <target state="translated">Dela</target>
