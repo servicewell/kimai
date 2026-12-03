@@ -16,6 +16,8 @@ use App\Event\TimesheetCreatePostEvent;
 use App\Event\TimesheetCreatePreEvent;
 use App\Event\TimesheetDeleteMultiplePreEvent;
 use App\Event\TimesheetDeletePreEvent;
+use App\Event\TimesheetDuplicatePostEvent;
+use App\Event\TimesheetDuplicatePreEvent;
 use App\Event\TimesheetMetaDefinitionEvent;
 use App\Event\TimesheetRestartPostEvent;
 use App\Event\TimesheetRestartPreEvent;
@@ -117,6 +119,11 @@ final class TimesheetService
      */
     public function saveNewTimesheet(Timesheet $timesheet): Timesheet
     {
+        return $this->persistNewTimesheet($timesheet);
+    }
+
+    private function persistNewTimesheet(Timesheet $timesheet, bool $preserveTimezone = false): Timesheet
+    {
         if (null !== $timesheet->getId()) {
             throw new InvalidArgumentException('Cannot create timesheet, already persisted');
         }
@@ -129,7 +136,9 @@ final class TimesheetService
         $this->repository->begin();
         try {
             $this->validateTimesheet($timesheet);
-            $this->fixTimezone($timesheet);
+            if (!$preserveTimezone) {
+                $this->fixTimezone($timesheet);
+            }
 
             $this->dispatcher->dispatch(new TimesheetCreatePreEvent($timesheet));
             $this->repository->save($timesheet);
@@ -160,6 +169,47 @@ final class TimesheetService
             return $this->saveNewTimesheet($timesheet); // @phpstan-ignore method.deprecated
         } else {
             return $this->updateTimesheet($timesheet); // @phpstan-ignore method.deprecated
+        }
+    }
+
+    /**
+     * Calendar copies retain the saved duration and interval even if rounding rules have changed.
+     */
+    public function duplicateTimesheet(Timesheet $original, bool $calendarCopy, ?\DateTime $destination): Timesheet
+    {
+        $copy = clone $original;
+        if ($calendarCopy) {
+            $this->prepareCalendarCopy($copy, $destination);
+        }
+
+        $this->dispatcher->dispatch(new TimesheetDuplicatePreEvent($copy, $original));
+        $roundingEnabled = $copy->isTimeRoundingEnabled();
+        if ($calendarCopy) {
+            $copy->setTimeRoundingEnabled(false);
+        }
+        try {
+            // Same-time copies keep the recorded timezone, including after an owner changes preferences.
+            $this->persistNewTimesheet($copy, preserveTimezone: $calendarCopy && $destination === null);
+        } finally {
+            $copy->setTimeRoundingEnabled($roundingEnabled);
+        }
+        $this->dispatcher->dispatch(new TimesheetDuplicatePostEvent($copy, $original));
+
+        return $copy;
+    }
+
+    private function prepareCalendarCopy(Timesheet $copy, ?\DateTime $destination): void
+    {
+        $begin = $copy->getBegin();
+        $end = $copy->getEnd();
+        if ($begin === null || $end === null || !$this->getActiveTrackingMode()->canUpdateTimesWithAPI()) {
+            throw new AccessDeniedException('Quick copy requires a completed entry and an editable time interval.');
+        }
+
+        if ($destination !== null) {
+            $elapsed = $end->getTimestamp() - $begin->getTimestamp();
+            $copy->setBegin($destination);
+            $copy->setEnd((clone $destination)->setTimestamp($destination->getTimestamp() + $elapsed));
         }
     }
 
