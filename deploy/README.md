@@ -40,30 +40,44 @@ This creates or updates that account, enables SAML authentication, removes its l
 
 ### Optional personal Outlook calendar
 
-Both deployments use the single-tenant **Kimai Outlook** registration in Service Well AB,
-the Microsoft 365 tenant for the work mailboxes. The **Kimai** registration in Service
-Well Azure handles SAML sign-in. Configure these **Web** redirect URIs on **Kimai Outlook**
-and create one client secret per deployment.
+For local Docker testing, keep the existing **Kimai Outlook** registration and local
+credential in `deploy/.env`. Its Web redirect URI is
+`https://localhost:8443/auth/outlook/callback`. Keep this connection available throughout the Azure test.
 
-| Deployment | Web redirect URI | Client secret name | Private environment file |
-| --- | --- | --- | --- |
-| Local | `https://localhost:8443/auth/outlook/callback` | `Kimai Outlook Local` | `deploy/.env` |
-| Production | `https://time.servicewell.se/auth/outlook/callback` | `Kimai Outlook Production` | `deploy/.env.production` on the production host |
+The production example uses the **Kimai** registration in Service Well Azure for both SAML
+and Outlook. Complete the following steps before selecting it on a running deployment.
 
-Configure delegated Microsoft Graph **Calendars.ReadBasic** and allow consent according to tenant
-policy. Kimai also requests **offline_access** to renew the user's connection.
+1. Compare Kimai's published SAML metadata with the Entity ID and reply URL in Entra.
+   Verify the exact subdomain `time.servicewell.se` in Service Well Azure using its DNS TXT
+   challenge. Keep the existing web address, SAML Entity ID, reply URLs, signing settings
+   and tenant-specific identity provider. The parent domain belongs to Service Well AB.
+2. Verify a fresh SAML sign-in with an assigned account and retain a separate administrator
+   session. Record the current supported account type before enabling organizational accounts
+   from multiple directories on **Kimai**. Repeat the fresh sign-in and confirm the same Kimai
+   account and roles. If it fails, restore the previous account type before continuing.
+   Configure the Web redirect URI
+   `https://time.servicewell.se/auth/outlook/callback` for Outlook. In Service Well AB,
+   consent to delegated Graph **Calendars.ReadBasic** for that same app ID according to
+   tenant policy. Kimai requests **offline_access** to renew each user's grant.
+3. Assign a user-assigned managed identity to the Azure VM in Service Well Azure.
+   On **Kimai**, add a federated identity credential with the home tenant's v2.0 issuer,
+   the identity's **principal ID** as subject and `api://AzureADTokenExchange` as audience.
+4. Set `OUTLOOK_MANAGED_IDENTITY_CLIENT_ID` to that identity's **client ID** in the production
+   environment. Set `OUTLOOK_CLIENT_ID` to the **Kimai** application ID and `OUTLOOK_TENANT_ID`
+   to the Service Well AB mailbox tenant. The managed identity authenticates the web app for
+   code exchange and token renewal. Calendar access is delegated by the signed-in user.
+   Leave `OUTLOOK_CLIENT_SECRET` empty. Keep `APP_SECRET` stable to protect stored user tokens.
+5. Before production rollout, run the container on an Azure test host with its own trusted
+   identity and registered Web callback. Verify SAML sign-in, Outlook consent, a meeting
+   and time entry, and calendar access after access-token expiry. A switch of application ID
+   requires a fresh user connection. Disconnecting deletes that connection's series choices.
+   Retire the separate registration only after successful production verification.
 
-The example environments use the mailbox tenant and Outlook application IDs for
-`OUTLOOK_TENANT_ID` and `OUTLOOK_CLIENT_ID`. Existing deployments can copy them to their private
-environment file. Set `OUTLOOK_CLIENT_SECRET` to that deployment's secret value and
-recreate its Kimai container. An empty secret keeps the integration disabled.
-The two credentials authenticate the same app and can be rotated independently. Calendar
-access requires user consent. Keep `APP_SECRET` stable, as it protects stored credentials.
-After rotating that encryption secret, disconnect and reconnect each calendar.
+See Microsoft's guides to [subdomain verification](https://learn.microsoft.com/en-us/entra/fundamentals/add-custom-domain)
+and [managed identity federation](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-config-app-trust-managed-identity).
 
-If the production Outlook settings are supplied as a separate private
-`.env.outlook.production` file, place it next to the server's existing `.env.production`.
-Pass both files to Compose, in this order, when deploying the release:
+Existing deployments can continue to supply their Outlook settings in
+`.env.outlook.production` alongside the server's private `.env.production`:
 
 ```sh
 docker compose --env-file .env.production --env-file .env.outlook.production -f compose.yaml -f compose.production.yaml up -d --wait

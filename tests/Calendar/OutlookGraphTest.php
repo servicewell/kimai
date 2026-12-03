@@ -45,6 +45,38 @@ final class OutlookGraphTest extends TestCase
         $graph->mailbox('fixture-access', 'john_user@example.com');
     }
 
+    public function testManagedIdentityAuthenticatesCodeExchangeAndRefresh(): void
+    {
+        foreach (['authorization_code' => ['code' => 'code', 'code_verifier' => 'verifier'], 'refresh_token' => ['refresh_token' => 'refresh']] as $type => $fields) {
+            $metadata = new MockResponse('{"access_token":"vm-assertion"}');
+            $exchange = new MockResponse('{"access_token":"delegated","refresh_token":"renew","expires_in":3600}');
+            $graph = new OutlookGraph(new MockHttpClient([$metadata, $exchange]), self::TENANT, 'kimai', '', 'vm-identity');
+            self::assertTrue($graph->enabled());
+            self::assertSame('delegated', $graph->token(['grant_type' => $type] + $fields)['access']);
+            self::assertSame('GET', $metadata->getRequestMethod());
+            self::assertStringStartsWith('http://169.254.169.254/metadata/identity/oauth2/token?', $metadata->getRequestUrl());
+            parse_str((string) parse_url($metadata->getRequestUrl(), PHP_URL_QUERY), $query);
+            self::assertSame('api://AzureADTokenExchange', $query['resource']);
+            self::assertSame('vm-identity', $query['client_id']);
+            self::assertContains('Metadata: true', $metadata->getRequestOptions()['headers']);
+            self::assertSame(0, $metadata->getRequestOptions()['max_redirects']);
+            self::assertSame('https://login.microsoftonline.com/' . self::TENANT . '/oauth2/v2.0/token', $exchange->getRequestUrl());
+            parse_str($exchange->getRequestOptions()['body'], $body);
+            self::assertSame('vm-assertion', $body['client_assertion']);
+            self::assertSame('urn:ietf:params:oauth:client-assertion-type:jwt-bearer', $body['client_assertion_type']);
+            self::assertSame('kimai', $body['client_id']);
+            self::assertSame($type, $body['grant_type']);
+            self::assertArrayNotHasKey('client_secret', $body);
+        }
+    }
+
+    public function testMissingManagedIdentityAssertionStopsTokenExchange(): void
+    {
+        $graph = new OutlookGraph(new MockHttpClient(new MockResponse('{}')), self::TENANT, 'kimai', 'old-secret', 'vm-identity');
+        $this->expectException(\UnexpectedValueException::class);
+        $graph->token(['grant_type' => 'refresh_token', 'refresh_token' => 'refresh']);
+    }
+
     public function testPagingAndDuplicateOccurrences(): void
     {
         $first = OutlookHttpClient::event('first');

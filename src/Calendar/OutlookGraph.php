@@ -25,12 +25,13 @@ final class OutlookGraph
         private string $tenant,
         private string $clientId,
         private string $clientSecret,
+        private string $managedIdentityClientId = '',
     ) {
     }
 
     public function enabled(): bool
     {
-        return preg_match('/^[a-f0-9-]{36}$/iD', $this->tenant) === 1 && $this->clientId !== '' && $this->clientSecret !== '';
+        return preg_match('/^[a-f0-9-]{36}$/iD', $this->tenant) === 1 && $this->clientId !== '' && ($this->clientSecret !== '' || $this->managedIdentityClientId !== '');
     }
 
     /** Redirect to the existing work session with a one-time challenge. */
@@ -52,7 +53,7 @@ final class OutlookGraph
     {
         $result = $this->http->request('POST', $this->endpoint('token'), [
             'max_redirects' => 0, 'max_duration' => 12,
-            'body' => $grant + ['client_id' => $this->clientId, 'client_secret' => $this->clientSecret, 'scope' => self::SCOPE],
+            'body' => $this->clientCredentials() + ['client_id' => $this->clientId, 'scope' => self::SCOPE] + $grant,
         ])->toArray();
         $access = $result['access_token'] ?? null;
         $refresh = $result['refresh_token'] ?? $grant['refresh_token'] ?? null;
@@ -62,6 +63,35 @@ final class OutlookGraph
         }
 
         return ['access' => $access, 'refresh' => $refresh, 'expires' => time() + (int) $ttl];
+    }
+
+    /** @return array<string, string> */
+    private function clientCredentials(): array
+    {
+        if ($this->managedIdentityClientId === '') {
+            return ['client_secret' => $this->clientSecret];
+        }
+
+        $identity = $this->http->request('GET', 'http://169.254.169.254/metadata/identity/oauth2/token', [
+            'headers' => ['Metadata' => 'true'],
+            'query' => [
+                'api-version' => '2018-02-01',
+                'resource' => 'api://AzureADTokenExchange',
+                'client_id' => $this->managedIdentityClientId,
+            ],
+            'no_proxy' => '169.254.169.254',
+            'max_redirects' => 0,
+            'max_duration' => 5,
+        ])->toArray();
+        $assertion = $identity['access_token'] ?? null;
+        if (!\is_string($assertion) || $assertion === '') {
+            throw new \UnexpectedValueException('Missing Azure managed identity assertion');
+        }
+
+        return [
+            'client_assertion_type' => 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer',
+            'client_assertion' => $assertion,
+        ];
     }
 
     /** Bind only the mailbox owned by the signed-in Kimai user. */
