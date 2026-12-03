@@ -9,7 +9,6 @@
 
 namespace App\EventSubscriber\Actions;
 
-use App\Configuration\SystemConfiguration;
 use App\Entity\Timesheet;
 use App\Event\PageActionsEvent;
 use App\Timesheet\TimesheetService;
@@ -21,12 +20,8 @@ use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
  */
 abstract class AbstractTimesheetSubscriber extends AbstractActionsSubscriber
 {
-    public function __construct(
-        AuthorizationCheckerInterface $auth,
-        UrlGeneratorInterface $urlGenerator,
-        private readonly TimesheetService $timesheetService,
-        private readonly SystemConfiguration $configuration,
-    ) {
+    public function __construct(AuthorizationCheckerInterface $auth, UrlGeneratorInterface $urlGenerator, private readonly TimesheetService $timesheetService)
+    {
         parent::__construct($auth, $urlGenerator);
     }
 
@@ -64,12 +59,6 @@ abstract class AbstractTimesheetSubscriber extends AbstractActionsSubscriber
             if ($this->isGranted('duplicate', $timesheet)) {
                 $class = $event->isView('edit') ? '' : 'modal-ajax-form';
                 $event->addAction('copy', ['title' => 'copy', 'url' => $this->path($routeDuplicate, ['id' => $timesheet->getId()]), 'class' => $class . ' dd-ts-duplicate']);
-                if ($event->isView('calendar') && !$timesheet->isRunning() && $this->configuration->isTimesheetAllowOverlappingRecords() && $this->timesheetService->getActiveTrackingMode()->canUpdateTimesWithAPI()) {
-                    $event->addAction('calendar.quick_copy', [
-                        'url' => $this->path('duplicate_timesheet', ['id' => $timesheet->getId()]),
-                        'class' => 'dd-ts-quick-copy',
-                    ]);
-                }
             }
 
             if ($event->isView('calendar') && $this->timesheetService->canSplitTimesheet($timesheet)) {

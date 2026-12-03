@@ -130,8 +130,6 @@
                     activity: '{{ 'activity'|trans }}',
                     descriptionCopied: '{{ 'calendar.description_copied'|trans|e('js') }}',
                     descriptionCopyFailed: '{{ 'calendar.description_copy_failed'|trans|e('js') }}',
-                    copyCreated: '{{ 'calendar.copy_created'|trans|e('js') }}',
-                    copyFailed: '{{ 'calendar.copy_failed'|trans|e('js') }}',
                 },
                 permissions: {
                     edit: {% if canEdit %}true{% else %}false{% endif %},
@@ -196,9 +194,6 @@
                     {% endfor %}
                 ],
                 url: {
-                    duplicate: (timesheetId) => {
-                        return '{{ path('duplicate_timesheet', {id: 1}) }}'.replace('/1/duplicate', '/' + timesheetId + '/duplicate');
-                    },
                     update: (timesheetId) => {
                         return '{{ path('patch_timesheet', {id: 1}) }}'.replace('1', timesheetId);
                     },

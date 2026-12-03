@@ -1922,18 +1922,6 @@
         <source>copy</source>
         <target>Create copy</target>
       </trans-unit>
-      <trans-unit id="calendar.quick_copy" resname="calendar.quick_copy">
-        <source>calendar.quick_copy</source>
-        <target>Create copy now</target>
-      </trans-unit>
-      <trans-unit id="calendar.copy_created" resname="calendar.copy_created">
-        <source>calendar.copy_created</source>
-        <target>Copy created</target>
-      </trans-unit>
-      <trans-unit id="calendar.copy_failed" resname="calendar.copy_failed">
-        <source>calendar.copy_failed</source>
-        <target>Could not create the copy</target>
-      </trans-unit>
       <trans-unit id="split_timesheet" resname="split_timesheet">
         <source>Split</source>
         <target>Split</target>

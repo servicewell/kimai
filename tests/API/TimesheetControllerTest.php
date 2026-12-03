@@ -1951,118 +1951,6 @@ class TimesheetControllerTest extends APIControllerBaseTestCase
         $this->assertEntityNotFoundForPatch(User::ROLE_ADMIN, '/api/timesheets/11/duplicate', []);
     }
 
-    public function testCalendarCopyValidatesOnlyTheDestination(): void
-    {
-        $client = $this->getClientForAuthenticatedUser(User::ROLE_USER);
-        $this->setSystemConfiguration('timesheet.rules.allow_overlapping_records', '0');
-        $this->setSystemConfiguration('timesheet.rules.break_time_active', '1');
-        $this->request($client, '/api/timesheets', 'POST', [], json_encode([
-            'activity' => 1, 'project' => 1, 'description' => 'Planning session',
-            'begin' => '2025-06-10T09:00:00', 'end' => '2025-06-10T10:30:00', 'break' => '00:15',
-        ], JSON_THROW_ON_ERROR));
-        self::assertResponseIsSuccessful();
-        $original = $this->decodeCalendarResponse($client);
-        self::assertIsInt($original['id']);
-        $url = '/api/timesheets/' . $original['id'];
-        $this->request($client, '/api/actions/timesheet/' . $original['id'] . '/calendar/sv');
-        self::assertNotContains('calendar.quick_copy', array_column($this->decodeCalendarResponse($client), 'id'));
-
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"original"}');
-        self::assertResponseStatusCodeSame(400);
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"invalid"}');
-        self::assertResponseStatusCodeSame(400);
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"2025-06-11T13:15:00"}');
-        self::assertResponseIsSuccessful();
-        $copy = $this->decodeCalendarResponse($client);
-        self::assertNotSame($original['id'], $copy['id']);
-        self::assertIsString($copy['begin']);
-        self::assertIsString($copy['end']);
-        self::assertStringStartsWith('2025-06-11T13:15:00', $copy['begin']);
-        self::assertStringStartsWith('2025-06-11T14:45:00', $copy['end']);
-        foreach (['description', 'project', 'activity', 'duration', 'break', 'user'] as $field) {
-            self::assertSame($original[$field], $copy[$field]);
-        }
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"2025-06-11T13:15:00"}');
-        self::assertResponseStatusCodeSame(400);
-        $this->request($client, $url);
-        self::assertSame($original['begin'], $this->decodeCalendarResponse($client)['begin']);
-        $this->setSystemConfiguration('timesheet.rules.allow_overlapping_records', '1');
-        $this->request($client, '/api/actions/timesheet/' . $original['id'] . '/calendar/sv');
-        self::assertContains('Skapa kopia direkt', array_column($this->decodeCalendarResponse($client), 'title'));
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"original"}');
-        self::assertResponseIsSuccessful();
-        self::assertSame($original['begin'], $this->decodeCalendarResponse($client)['begin']);
-    }
-
-    public function testSameTimeCopyKeepsRecordedTimezoneAfterReload(): void
-    {
-        $client = $this->getClientForAuthenticatedUser(User::ROLE_ADMIN);
-        $owner = $this->getUserByRole(User::ROLE_USER);
-        $owner->setPreferenceValue('timezone', 'UTC');
-        $this->getEntityManager()->persist($owner);
-        // This fixture stores its interval in Pacific/Tongatapu, independently of the owner's current timezone.
-        $source = $this->createRatedTimesheet($owner);
-        $url = '/api/timesheets/' . $source->getId();
-        $this->request($client, $url);
-        self::assertResponseIsSuccessful();
-        $original = $this->decodeCalendarResponse($client);
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"original"}');
-        self::assertResponseIsSuccessful();
-        $id = $this->decodeCalendarResponse($client)['id'];
-        self::assertIsInt($id);
-        self::assertNotSame($source->getId(), $id);
-        $this->request($client, '/api/timesheets/' . $id);
-        self::assertResponseIsSuccessful();
-        $reloaded = $this->decodeCalendarResponse($client);
-        self::assertSame($original['begin'], $reloaded['begin']);
-        self::assertSame($original['end'], $reloaded['end']);
-    }
-
-    public function testCalendarCopyUsesOwnersTimezoneAndPreservesCopiedFields(): void
-    {
-        $client = $this->getClientForAuthenticatedUser(User::ROLE_ADMIN);
-        $owner = $this->getUserByRole(User::ROLE_USER);
-        $owner->setPreferenceValue('timezone', 'America/New_York');
-        $source = $this->createRatedTimesheet($owner);
-        $tag = (new Tag())->setName('planning');
-        $source->addTag($tag)->setExported(true);
-        $source->setMetaField((new TimesheetMeta())->setName('reference')->setValue('demo'));
-        $em = $this->getEntityManager();
-        $em->persist($owner);
-        $em->persist($tag);
-        $em->persist($source);
-        $em->flush();
-
-        $this->request($client, '/api/timesheets/' . $source->getId() . '/duplicate', 'PATCH', [], '{"begin":"2025-06-11T13:15:17"}');
-        self::assertResponseIsSuccessful();
-        $record = $this->decodeCalendarResponse($client);
-        self::assertSame('2025-06-11T13:15:17-0400', $record['begin']);
-        self::assertSame($source->getDuration(), $record['duration']);
-        self::assertFalse($record['exported']);
-        self::assertSame(['planning'], $record['tags']);
-        self::assertIsInt($record['id']);
-        $copy = $this->getEntityManager()->find(Timesheet::class, $record['id']);
-        self::assertNotNull($copy);
-        self::assertSame('demo', $copy->getMetaField('reference')?->getValue());
-    }
-
-    public function testCalendarCopyRejectsRunningEntriesAndRestrictedTrackingMode(): void
-    {
-        $client = $this->getClientForAuthenticatedUser(User::ROLE_USER);
-        $this->request($client, '/api/timesheets', 'POST', [], '{"activity":1,"project":1}');
-        self::assertResponseIsSuccessful();
-        $record = $this->decodeCalendarResponse($client);
-        self::assertIsInt($record['id']);
-        $url = '/api/timesheets/' . $record['id'];
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"original"}');
-        self::assertResponseStatusCodeSame(403);
-        $this->request($client, $url . '/stop', 'PATCH');
-        self::assertResponseIsSuccessful();
-        $this->setSystemConfiguration('timesheet.mode', 'punch');
-        $this->request($client, $url . '/duplicate', 'PATCH', [], '{"begin":"2025-06-11T13:15:00"}');
-        self::assertResponseStatusCodeSame(403);
-    }
-
     public function testSplitActionCanBeRepeatedWithoutRoundingTheMidpoint(): void
     {
         $client = $this->getClientForAuthenticatedUser(User::ROLE_USER);
@@ -2084,14 +1972,14 @@ class TimesheetControllerTest extends APIControllerBaseTestCase
         $this->request($client, '/api/timesheets', 'POST', [], $data);
         self::assertResponseIsSuccessful();
         /** @var array{id: int, begin: string, end: string, duration: int, description: string, project: int, activity: int} $original */
-        $original = $this->decodeCalendarResponse($client);
+        $original = $this->decodeSplitResponse($client);
         $begin = (new \DateTimeImmutable($original['begin']))->getTimestamp();
         $end = (new \DateTimeImmutable($original['end']))->getTimestamp();
         $midpoint = $begin + intdiv($end - $begin, 2);
         $quarter = $begin + intdiv($midpoint - $begin, 2);
         $this->request($client, '/api/actions/timesheet/' . $original['id'] . '/calendar/sv');
         self::assertResponseIsSuccessful();
-        $actions = $this->decodeCalendarResponse($client);
+        $actions = $this->decodeSplitResponse($client);
         $split = array_column($actions, null, 'id')['split_timesheet'];
         self::assertIsArray($split);
         self::assertSame('Dela', $split['title']);
@@ -2111,7 +1999,7 @@ class TimesheetControllerTest extends APIControllerBaseTestCase
         $this->request($client, '/api/timesheets', 'GET', ['tags' => ['calendar-split'], 'order' => 'ASC', 'full' => 'true']);
         self::assertResponseIsSuccessful();
         /** @var list<array{id: int, begin: string, end: string, break: int, duration: int, description: string, project: array{id: int}, activity: array{id: int}}> $records */
-        $records = $this->decodeCalendarResponse($client);
+        $records = $this->decodeSplitResponse($client);
         self::assertCount(3, $records);
         self::assertSame($original['id'], $records[0]['id']);
         self::assertCount(3, array_unique(array_column($records, 'id')));
@@ -2141,7 +2029,7 @@ class TimesheetControllerTest extends APIControllerBaseTestCase
             ], JSON_THROW_ON_ERROR));
             self::assertResponseIsSuccessful();
             /** @var array{id: int, begin: string, end: string, duration: int} $record */
-            $record = $this->decodeCalendarResponse($client);
+            $record = $this->decodeSplitResponse($client);
             $records[] = $record;
         }
 
@@ -2156,17 +2044,17 @@ class TimesheetControllerTest extends APIControllerBaseTestCase
 
         $this->request($client, $url);
         self::assertResponseIsSuccessful();
-        $result = $this->decodeCalendarResponse($client);
+        $result = $this->decodeSplitResponse($client);
         self::assertSame($original['end'], $result['end']);
         self::assertSame($original['duration'], $result['duration']);
 
         $this->request($client, '/api/timesheets', 'GET', ['begin' => '2025-06-10T00:00:00', 'end' => '2025-06-10T23:59:59']);
         self::assertResponseIsSuccessful();
-        self::assertCount(2, $this->decodeCalendarResponse($client));
+        self::assertCount(2, $this->decodeSplitResponse($client));
     }
 
     /** @return array<array-key, mixed> */
-    private function decodeCalendarResponse(HttpKernelBrowser $client): array
+    private function decodeSplitResponse(HttpKernelBrowser $client): array
     {
         $content = $client->getResponse()->getContent();
         self::assertIsString($content);
