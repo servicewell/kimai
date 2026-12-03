@@ -257,6 +257,23 @@ export default class KimaiCalendar {
 
             // ContextMenu
             eventDidMount: (arg) => {
+                if (this.canDragCopy(arg.event) && this.hasPermission('edit_begin')) {
+                    if (!arg.isMirror) {
+                        arg.el.dataset.copySourceId = arg.event.id;
+                    }
+                    // FullCalendar treats Ctrl+left mousedown as a secondary click. Only normalize
+                    // drag initiation on timesheets; the real mouseup selects copy or move.
+                    arg.el.addEventListener('mousedown', (down) => {
+                        if (down.button === 0 && down.ctrlKey && !down.target.closest('.fc-event-resizer')) {
+                            down.stopPropagation();
+                            down.preventDefault();
+                            down.target.dispatchEvent(new MouseEvent('mousedown', {
+                                bubbles: true, cancelable: true, view: window, buttons: down.buttons,
+                                clientX: down.clientX, clientY: down.clientY,
+                            }));
+                        }
+                    });
+                }
                 arg.el.addEventListener('contextmenu', (jsEvent) => {
                     jsEvent.preventDefault();
                     const event = arg.event;
@@ -265,6 +282,10 @@ export default class KimaiCalendar {
                         API.get(url, {}, result => {
                             const contextMenu = new KimaiContextMenu('calendar_contextMenu');
                             contextMenu.createFromApi(jsEvent, result);
+                            contextMenu.getContextMenuElement().querySelector('.dd-ts-quick-copy')?.addEventListener('click', (click) => {
+                                click.preventDefault();
+                                this.quickCopy(click.currentTarget.href, 'original');
+                            });
                         }, (e) => { console.log('Failed to load actions for context menu', e); });
                     }
                 });
@@ -418,27 +439,54 @@ export default class KimaiCalendar {
                 },
             }};
 
-            // UPDATE TIMESHEET - MOVE THEM OR EXTEND THEM
-            if (!this.hasPermission('punch')) {
-                calendarOptions = {...calendarOptions, ...{
-                    // https://fullcalendar.io/docs/event-dragging-resizing
-                    dragRevertDuration: 0,
-                    eventStartEditable: this.hasPermission('edit_begin'),
-                    eventDurationEditable: this.hasPermission('edit_end') || this.hasPermission('edit_duration'),
-                    eventDragStart: (info) => {
-                        this.hidePopover(info.el);
-                    },
-                    eventDrop: (eventDropInfo) => {
-                        this.changeHandler(eventDropInfo);
-                    },
-                    eventResizeStart: (info) => {
-                        this.hidePopover(info.el);
-                    },
-                    eventResize: (eventResizeInfo) => {
-                        this.changeHandler(eventResizeInfo);
-                    },
-                }};
-            }
+        }
+
+        if (!this.hasPermission('punch') && (this.hasPermission('edit') || this.hasPermission('create'))) {
+            let dragListeners;
+            const updateCursor = (event) => element.classList.toggle('calendar-copy-drag', event.ctrlKey);
+            calendarOptions = {...calendarOptions, ...{
+                dragRevertDuration: 0,
+                eventStartEditable: this.hasPermission('edit_begin'),
+                eventDurationEditable: this.hasPermission('edit') && (this.hasPermission('edit_end') || this.hasPermission('edit_duration')),
+                eventDragStart: (info) => {
+                    this.hidePopover(info.el);
+                    if (this.canDragCopy(info.event)) {
+                        dragListeners = new AbortController();
+                        // A multi-day record has a separate element in each visible day.
+                        const segments = element.querySelectorAll('[data-copy-source-id="' + CSS.escape(info.event.id) + '"]');
+                        const sourceSegments = Array.from(segments).filter((segment) => getComputedStyle(segment).visibility === 'visible');
+                        sourceSegments.forEach((segment) => segment.classList.add('calendar-drag-source'));
+                        dragListeners.signal.addEventListener('abort', () => {
+                            sourceSegments.forEach((segment) => segment.classList.remove('calendar-drag-source'));
+                        });
+                        document.addEventListener('keydown', updateCursor, {signal: dragListeners.signal});
+                        document.addEventListener('keyup', updateCursor, {signal: dragListeners.signal});
+                        document.addEventListener('mousemove', updateCursor, {signal: dragListeners.signal});
+                        updateCursor(info.jsEvent);
+                    }
+                },
+                eventDragStop: () => {
+                    dragListeners?.abort();
+                    element.classList.remove('calendar-copy-drag');
+                },
+                eventDrop: (info) => {
+                    if (info.jsEvent.ctrlKey) {
+                        const destination = DATES.formatForAPI(info.event.start);
+                        info.revert();
+                        if (this.canDragCopy(info.oldEvent)) {
+                            this.quickCopy(this.options.url.duplicate(info.oldEvent.id), destination);
+                        } else {
+                            this.kimai.getPlugin('alert').warning(this.options.translations.copyFailed);
+                        }
+                    } else if (this.hasPermission('edit')) {
+                        this.changeHandler(info);
+                    } else {
+                        info.revert();
+                    }
+                },
+                eventResizeStart: (info) => this.hidePopover(info.el),
+                eventResize: (info) => this.changeHandler(info),
+            }};
         }
 
         // ============= GOOGLE CALENDAR =============
@@ -909,6 +957,25 @@ export default class KimaiCalendar {
             eventArg.revert();
             document.dispatchEvent(new CustomEvent('kimai.reloadedContent'));
             API.handleError('action.update.error', error);
+        });
+    }
+
+    canDragCopy(event) {
+        return this.hasPermission('create') && this.isKimaiSource(event) && !event.extendedProps.running;
+    }
+
+    quickCopy(url, begin) {
+        const api = this.kimai.getPlugin('api');
+        const alert = this.kimai.getPlugin('alert');
+        api.patch(url, {begin}, () => {
+            document.dispatchEvent(new CustomEvent('kimai.timesheetUpdate'));
+            alert.success(this.options.translations.copyCreated);
+        }, (error) => {
+            if (error.headers) {
+                api.handleError(this.options.translations.copyFailed, error);
+            } else {
+                alert.error(this.options.translations.copyFailed);
+            }
         });
     }
 
