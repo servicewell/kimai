@@ -49,6 +49,7 @@ import viLocale from '@fullcalendar/core/locales/vi';
 import enGbLocale from '@fullcalendar/core/locales/en-gb';
 import enUsLocale from '@fullcalendar/core/locales/en-gb';
 import KimaiColor from './KimaiColor';
+import { layoutCalendarLanes } from './calendarLanes';
 import KimaiContextMenu from "./KimaiContextMenu";
 import { DateTime } from 'luxon';
 
@@ -98,6 +99,16 @@ export default class KimaiCalendar {
             next: this.options['icons']['next'],
             prevYear: this.options['icons']['previousYear'],
             nextYear: this.options['icons']['nextYear'],
+        };
+        const outlook = document.getElementById('outlook-visible');
+        let layoutFrame;
+        const updateLanes = () => {
+            if (outlook?.checked && !layoutFrame) {
+                layoutFrame = requestAnimationFrame(() => {
+                    layoutFrame = null;
+                    layoutCalendarLanes(element);
+                });
+            }
         };
         let calendarOptions = {
             locales: [
@@ -168,7 +179,32 @@ export default class KimaiCalendar {
             dayMaxEvents: this.options['dayLimit'],
 
             // the callbacks "viewDidMount" and "viewWillUnmount" are only called when switching between month and others, not between week and day
+            windowResize: updateLanes,
+            dayHeaderDidMount: ({el, view}) => {
+                if (!outlook || !view.type.startsWith('timeGrid')) {
+                    return;
+                }
+                const labels = document.createElement('div');
+                labels.className = 'calendar-lane-labels';
+                for (const [label, icon] of [[outlook.dataset.time, 'fa-clock'], [outlook.dataset.bookings, 'fa-calendar-days']]) {
+                    const lane = document.createElement('span');
+                    lane.title = label;
+                    const symbol = document.createElement('i');
+                    symbol.className = 'fas ' + icon;
+                    symbol.setAttribute('aria-hidden', 'true');
+                    const name = document.createElement('span');
+                    name.textContent = label;
+                    const shortName = document.createElement('span');
+                    shortName.className = 'lane-short';
+                    shortName.setAttribute('aria-hidden', 'true');
+                    shortName.textContent = label === outlook.dataset.time ? outlook.dataset.shortTime : label;
+                    lane.append(symbol, name, shortName);
+                    labels.appendChild(lane);
+                }
+                el.appendChild(labels);
+            },
             datesSet: (dateInfo) => {
+                updateLanes();
                 const events = this.getCalendar().getEvents();
                 this._renderDayAndWeekSum(dateInfo.view.type, events);
                 this.renderCustomerSummary(events, dateInfo.view);
@@ -197,6 +233,7 @@ export default class KimaiCalendar {
 
             // DESTROY TO PREVENT MEMORY LEAKS
             eventWillUnmount: (unmountInfo) => {
+                updateLanes();
                 // this happens when a user drags an external event to the calendar (view: week and day) and moves it around
                 // for some reason the "eventWillUnmount" is triggered for this "potential but not yet existing event"
                 if (unmountInfo.event.source === null) {
@@ -255,8 +292,24 @@ export default class KimaiCalendar {
                 this.hidePopover(mouseLeaveInfo.el);
             },
 
-            // ContextMenu
+            eventClassNames: ({event}) => event.source && !this.isKimaiSource(event) ? ['calendar-booking'] : [],
+            eventContent: ({event, view, timeText}, h) => {
+                if (event.source?.id === 'outlook' && view.type.startsWith('timeGrid')) {
+                    const info = event.extendedProps;
+                    const quick = this.canQuickRecordOutlook(info.quickRecord);
+                    const label = quick ? outlook.dataset.record + ' · ' + event.title : event.title;
+                    return h('div', {className: 'outlook-tile', title: label}, [
+                        h('span', {className: 'fc-event-time'}, timeText),
+                        h('span', {className: 'fc-event-title'}, (info.recorded ? '✓ ' : '') + info.subject),
+                        quick && h('span', {className: 'visually-hidden'}, label),
+                    ]);
+                }
+            },
             eventDidMount: (arg) => {
+                updateLanes();
+                if (arg.event.source?.id === 'outlook') {
+                    return;
+                }
                 if (this.canDragCopy(arg.event) && this.hasPermission('edit_begin')) {
                     if (!arg.isMirror) {
                         arg.el.dataset.copySourceId = arg.event.id;
@@ -294,6 +347,7 @@ export default class KimaiCalendar {
             // called after all events of one source were set, so this can
             // and will be called multiple times before the calendar is initialized
             eventsSet: (events) => {
+                updateLanes();
                 const view = this.getCalendar().view;
                 this._renderDayAndWeekSum(view.type, events);
                 this.renderCustomerSummary(events, view);
@@ -407,6 +461,14 @@ export default class KimaiCalendar {
                         return;
                     }
 
+                    const input = selectionInfo.jsEvent;
+                    const pointer = input?.changedTouches?.[0] ?? input;
+                    if (outlook?.checked && Number.isFinite(pointer?.clientX) && Number.isFinite(pointer.clientY)) {
+                        const bounds = document.elementFromPoint(pointer.clientX, pointer.clientY)?.closest('.fc-timegrid-col')?.getBoundingClientRect();
+                        if (bounds && pointer.clientX >= bounds.left + bounds.width / 2) {
+                            return;
+                        }
+                    }
                     const createUrl = this.options.url.create(selectionInfo.startStr, selectionInfo.endStr);
                     MODAL.openUrlInModal(createUrl);
                 },
@@ -578,7 +640,85 @@ export default class KimaiCalendar {
         }
 
         // INITIALIZE CALENDAR
+        const editTimeEntry = calendarOptions.eventClick;
+        calendarOptions.eventClick = (info) => {
+            const {event, el, jsEvent} = info;
+            if (event.source?.id !== 'outlook') {
+                editTimeEntry?.(info);
+                return;
+            }
+            jsEvent.preventDefault();
+            if (this.canQuickRecordOutlook(event.extendedProps.quickRecord)) {
+                this.recordOutlookMeeting(el, event.url, event.extendedProps.quickRecord.version, outlook.dataset.recordToken);
+            } else if (event.url) {
+                MODAL.openUrlInModal(event.url);
+            }
+        };
+        if (outlook?.checked) {
+            element.classList.add('calendar-split');
+            // FullCalendar 5 uses -1 for an unlimited timed-event stack.
+            calendarOptions.eventMaxStack = -1;
+        }
         this.calendar = new Calendar(element, calendarOptions);
+        if (outlook) {
+            const warning = document.getElementById('outlook-unavailable');
+            const source = this.calendar.addEventSource({
+                id: 'outlook', editable: false,
+                classNames: ['outlook-booking'],
+                events: async (range) => {
+                    if (!outlook.checked) {
+                        return [];
+                    }
+                    const url = new URL(outlook.dataset.feed, window.location.origin);
+                    // The grid requests whole days in the user's calendar timezone.
+                    url.searchParams.set('start', range.startStr.slice(0, 10));
+                    url.searchParams.set('end', range.endStr.slice(0, 10));
+                    const response = await fetch(url);
+                    if (!response.ok) {
+                        throw new Error('Outlook calendar unavailable');
+                    }
+                    return response.json();
+                },
+                success: () => { warning.hidden = true; },
+                failure: () => { warning.hidden = !outlook.checked; },
+            });
+            outlook.addEventListener('change', () => {
+                element.classList.toggle('calendar-split', outlook.checked);
+                this.calendar.setOption('eventMaxStack', outlook.checked ? -1 : this.options.dayLimit);
+                source.refetch();
+                updateLanes();
+            });
+        }
+    }
+
+    canQuickRecordOutlook(quickRecord, now = Date.now()) {
+        return !!quickRecord && now >= quickRecord.from * 1000;
+    }
+
+    async recordOutlookMeeting(element, url, version, token) {
+        if (element.getAttribute('aria-busy') === 'true') {
+            return;
+        }
+        element.setAttribute('aria-busy', 'true');
+        try {
+            const saved = await fetch(url, {
+                method: 'POST', body: new URLSearchParams({outlook_quick: version, _token: token}),
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+            });
+            if (saved.status === 204) {
+                document.dispatchEvent(new Event('kimai.timesheetUpdate'));
+                return;
+            }
+            const review = new URL(url, window.location.origin);
+            if (saved.status === 409) {
+                review.searchParams.set('review', '1');
+            }
+            this.kimai.getPlugin('modal').openUrlInModal(review.href);
+        } catch {
+            this.kimai.getPlugin('modal').openUrlInModal(url);
+        } finally {
+            element.removeAttribute('aria-busy');
+        }
     }
 
     /**
@@ -1005,6 +1145,9 @@ export default class KimaiCalendar {
         }
 
         events.forEach(item => {
+            if (item.source?.id === 'outlook') {
+                return;
+            }
             const start = DateTime.fromJSDate(item.start).toUTC();
             const timesheet = this.isKimaiSource(item);
             const details = item.extendedProps;
@@ -1035,7 +1178,7 @@ export default class KimaiCalendar {
                     const newElement = document.createElement('div');
                     newElement.classList.add('fc-dailytotal');
                     newElement.textContent = DATES.formatSeconds(durationValue);
-                    cell.appendChild(newElement);
+                    cell.insertBefore(newElement, cell.querySelector('.calendar-lane-labels'));
                 });
             }
         }
@@ -1050,7 +1193,7 @@ export default class KimaiCalendar {
             const newElement = document.createElement('div');
             newElement.classList.add('fc-dailytotal');
             newElement.textContent = DATES.formatSeconds(durations[dayDate] ?? 0);
-            dayEl.appendChild(newElement);
+            dayEl.insertBefore(newElement, dayEl.querySelector('.calendar-lane-labels'));
         }
     }
 }

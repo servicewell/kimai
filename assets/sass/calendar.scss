@@ -61,3 +61,116 @@
 }
 
 .fc-day-sat, .fc-day-sun { background-color: var(--tblr-bg-surface-secondary); }
+.calendar-lane-labels {
+    display: none;
+}
+
+.calendar-split .calendar-lane-labels {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    container-type: inline-size;
+    direction: ltr;
+    border-top: 1px solid var(--tblr-border-color);
+    font-size: .75rem;
+    font-weight: normal;
+    line-height: 1.5;
+
+    > span {
+        padding: .15rem 0;
+        overflow: hidden;
+    }
+    > span + span {
+        border-left: 1px solid var(--tblr-border-color);
+    }
+    i {
+        margin-inline-end: .25rem;
+    }
+}
+.calendar-lane-labels .lane-short {
+    display: none;
+}
+
+@container (max-width: 11rem) {
+    .calendar-lane-labels > span > span:not(.lane-short) {
+        // Keep the full label available to assistive technology and on hover.
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .calendar-lane-labels .lane-short {
+        display: inline;
+        font-size: .68rem;
+    }
+    .calendar-lane-labels i {
+        display: none;
+    }
+}
+
+@container (max-width: 5.5rem) {
+    .calendar-lane-labels .lane-short {
+        display: none;
+    }
+    .calendar-lane-labels i {
+        display: inline;
+        margin: 0;
+    }
+}
+
+.calendar-split.fc-media-screen {
+    .fc-timegrid-col-frame::before {
+        position: absolute;
+        inset: 0 0 0 50%;
+        content: '';
+        border-left: 1px solid var(--tblr-border-color);
+        background-color: rgba(var(--tblr-primary-rgb), .04);
+        pointer-events: none;
+    }
+    .fc-timegrid-col-events {
+        margin: 0;
+    }
+    .fc-timegrid-event-harness {
+        // FullCalendar supplies inline offsets for a single stack across the whole day.
+        left: var(--lane-left, 0%) !important;
+        right: auto !important;
+        width: var(--lane-width, 50%);
+        margin: 0 !important;
+        > .fc-event {
+            margin: 0 1px;
+        }
+    }
+    .fc-highlight {
+        width: 50%;
+    }
+}
+
+.fc .outlook-booking {
+    --fc-event-bg-color: #e6e6e6;
+    --fc-event-border-color: #707070;
+    --fc-event-text-color: var(--tblr-body-color);
+
+    background-color: var(--fc-event-bg-color);
+    border-left: 3px dashed var(--fc-event-border-color);
+
+    &.fc-daygrid-dot-event {
+        color: var(--fc-event-text-color);
+        padding-inline-start: 2px;
+    }
+}
+
+[data-bs-theme=dark] .fc .outlook-booking {
+    --fc-event-bg-color: #444;
+    --fc-event-border-color: #b6b6b6;
+}
+
+.outlook-tile {
+    overflow: hidden;
+    height: 100%;
+    padding-inline: 2px;
+    .fc-event-time, .fc-event-title {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}

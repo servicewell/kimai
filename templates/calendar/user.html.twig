@@ -2,6 +2,26 @@
 {% block main %}
     <div class="row">
         <div id="calendar-sidebar" class="col-12 col-md-4 col-lg-3 order-last d-print-none">
+            {% if outlook_enabled %}
+                <section class="card card-body mb-3">
+                    {% if outlook_connected %}
+                        <label class="form-check form-switch">
+                            <input id="outlook-visible" class="form-check-input" type="checkbox" checked data-feed="{{ path('outlook_events') }}" data-record-token="{{ csrf_token('timesheet_edit') }}" data-time="{{ 'outlook.time_lane'|trans }}" data-short-time="{{ 'time'|trans }}" data-bookings="{{ 'outlook.booking_lane'|trans }}" data-record="{{ 'outlook.record'|trans }}">
+                            <span class="form-check-label">{{ 'outlook.show'|trans }}</span>
+                        </label>
+                        <form id="outlook-unavailable" method="post" action="{{ path('outlook_reconnect') }}" hidden>
+                            <p class="text-warning" role="status">{{ 'outlook.unavailable'|trans }}</p>
+                            <input type="hidden" name="_token" value="{{ csrf_token('outlook_account') }}">
+                            <button class="btn btn-outline-secondary" type="submit">{{ 'outlook.reconnect'|trans }}</button>
+                        </form>
+                    {% else %}
+                        <form method="post" action="{{ path('outlook_connect') }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('outlook_account') }}">
+                            <button class="btn btn-outline-secondary" type="submit">{{ 'outlook.connect'|trans }}</button>
+                        </form>
+                    {% endif %}
+                </section>
+            {% endif %}
             {% if form is not null %}
                 {% embed '@theme/embeds/card.html.twig' %}
                     {% block box_class %}{{ form.user is defined and form.user.vars.choices|length > 1 ? 'd-none d-md-block' : 'd-none' }}{% endblock %}

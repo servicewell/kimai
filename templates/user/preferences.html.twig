@@ -1,5 +1,16 @@
 {% extends 'user/form.html.twig' %}
 
+{% block form_body %}
+    {% if outlook_connected %}
+        <form class="card-body border-bottom" method="post" action="{{ path('outlook_reconnect') }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('outlook_account') }}">
+            <button type="submit" class="btn btn-outline-secondary">{{ 'outlook.reconnect'|trans }}</button>
+            <button type="submit" class="btn btn-outline-secondary" formaction="{{ path('outlook_disconnect') }}">{{ 'outlook.disconnect'|trans }}</button>
+        </form>
+    {% endif %}
+    {{ parent() }}
+{% endblock %}
+
 {% block form_content %}
 
     {% form_theme form 'form/horizontal.html.twig' %}

@@ -38,6 +38,65 @@ This creates or updates that account, enables SAML authentication, removes its l
 
 ## Entra configuration
 
+### Optional personal Outlook calendar
+
+Local Docker runs with Outlook disabled by default. The Outlook test suite uses Graph
+fixtures. The production VM provides the managed identity for live calendar access.
+
+The production example uses the **Kimai** registration in Service Well Azure for both SAML
+and Outlook. Complete the following steps before selecting it on a running deployment.
+
+1. Compare Kimai's published SAML metadata with the Entity ID and reply URL in Entra.
+   Verify the exact subdomain `time.servicewell.se` in Service Well Azure using its DNS TXT
+   challenge. Keep the existing web address, SAML Entity ID, reply URLs, signing settings
+   and tenant-specific identity provider. The parent domain belongs to Service Well AB.
+2. Verify a fresh SAML sign-in with an assigned account and retain a separate administrator
+   session. Record the current supported account type before enabling organizational accounts
+   from multiple directories on **Kimai**. Repeat the fresh sign-in and confirm the same Kimai
+   account and roles. If it fails, restore the previous account type before continuing.
+   Configure the Web redirect URI
+   `https://time.servicewell.se/auth/outlook/callback` for Outlook. In Service Well AB,
+   the **Kimai** enterprise application has organization-wide consent for delegated
+   **Calendars.ReadBasic** and **offline_access**. Individual user assignment is disabled.
+3. Assign a user-assigned managed identity to the Azure VM in Service Well Azure.
+   On **Kimai**, add a federated identity credential with the home tenant's v2.0 issuer,
+   the identity's **principal ID** as subject and `api://AzureADTokenExchange` as audience.
+4. The running service's `DEFAULT_URI=https://time.servicewell.se` selects the three public
+   IDs shipped in `config/services.yaml` for the mailbox tenant, Kimai app and VM identity.
+   Leave the Outlook environment variables unset or empty for the standard deployment.
+   The VM identity authenticates the app during code exchange and renewal. Each user
+   chooses **Connect Outlook** to link their own calendar.
+5. Deploy the new image to the existing Compose project (`kimai` in
+   `/home/azureuser/kimai`) with its current database, volumes and application secret.
+   Verify the database backup before deploying the new image and its Outlook migration.
+   With a non-administrator pilot account, verify SAML sign-in, connecting Outlook
+   without an administrator prompt, recording a meeting,
+   reconnecting the same mailbox with its series choices preserved, and calendar access
+   after token renewal.
+
+See Microsoft's guides to [subdomain verification](https://learn.microsoft.com/en-us/entra/fundamentals/add-custom-domain)
+and [managed identity federation](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-config-app-trust-managed-identity).
+
+For a different deployment, supply `OUTLOOK_TENANT_ID`, `OUTLOOK_CLIENT_ID` and
+`OUTLOOK_MANAGED_IDENTITY_CLIENT_ID` explicitly. Setting any Outlook variable to a
+nonempty value replaces the entire built-in profile.
+
+Open your own calendar and choose **Connect Outlook**. Choose the work mailbox whose
+primary email matches your Kimai email. Timed meetings appear in the visible interval.
+In day and week views, each day shows recorded time on the left and calendar bookings on
+the right. Before a meeting starts, clicking it opens the form with its scheduled times
+and any valid saved series assignment. Choose Save to record it in advance when Kimai
+allows future entries. From the scheduled start, one click records the full interval
+with a valid saved series assignment if Kimai allows the scheduled end time.
+Meetings that need review open the time-entry dialog, where you can choose the
+customer, project and activity and optionally remember them for the series.
+Choose **Reconnect Outlook** in your profile preferences or the calendar error message
+to renew access to the same mailbox and keep your series assignments and customer choices.
+Choose **Disconnect Outlook** in your profile preferences to delete the credentials and
+series choices. Recorded entries are retained.
+
+### SAML sign-in
+
 The examples contain this fork's public tenant/application identifiers. They contain no client secret. Set `ENTRA_TENANT_ID` and `ENTRA_APPLICATION_ID` for the Enterprise Application you intend to use.
 
 Both environments use the same SAML Entity ID, configured by `SAML_ENTITY_ID`. Register both reply URLs in that Enterprise Application:

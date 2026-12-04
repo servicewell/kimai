@@ -147,6 +147,8 @@ if ($profile === 'business') {
     }
     $purge = ['kimai2_access_token', 'kimai2_sessions'];
 }
+$purge[] = 'kimai2_outlook_connection';
+$purge[] = 'kimai2_outlook_recording';
 
 function identifier(string $name): string
 {

@@ -2,6 +2,38 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file source-language="en" target-language="en" datatype="plaintext" original="flashmessages.en.xlf">
     <body>
+      <trans-unit id="outlook.connect_failed" resname="outlook.connect_failed">
+        <source>outlook.connect_failed</source>
+        <target>Kimai could not finish connecting to Outlook. Try again or contact your administrator.</target>
+      </trans-unit>
+      <trans-unit id="outlook.consent_denied" resname="outlook.consent_denied">
+        <source>outlook.consent_denied</source>
+        <target>Kimai did not receive permission to read your calendar.</target>
+      </trans-unit>
+      <trans-unit id="outlook.mailbox_unavailable" resname="outlook.mailbox_unavailable">
+        <source>outlook.mailbox_unavailable</source>
+        <target>Microsoft could not find an available Outlook mailbox for your account in the selected Entra tenant. Ask your administrator to check which tenant hosts your mailbox.</target>
+      </trans-unit>
+      <trans-unit id="outlook.reconnected" resname="outlook.reconnected">
+        <source>outlook.reconnected</source>
+        <target>Outlook is reconnected. Your saved choices are available.</target>
+      </trans-unit>
+      <trans-unit id="outlook.different_mailbox" resname="outlook.different_mailbox">
+        <source>outlook.different_mailbox</source>
+        <target>Choose the same Outlook mailbox you connected previously.</target>
+      </trans-unit>
+      <trans-unit id="outlook.mailbox_mismatch" resname="outlook.mailbox_mismatch">
+        <source>outlook.mailbox_mismatch</source>
+        <target>The calendar owner and your Kimai account have different email addresses. Connect with the work account that matches your Kimai profile.</target>
+      </trans-unit>
+      <trans-unit id="outlook.unavailable" resname="outlook.unavailable">
+        <source>outlook.unavailable</source>
+        <target>Outlook could not load. Retry or reconnect your calendar.</target>
+      </trans-unit>
+      <trans-unit id="outlook.review" resname="outlook.review">
+        <source>outlook.review</source>
+        <target>Review the meeting time and assignment before saving.</target>
+      </trans-unit>
       <trans-unit id="S9k1S7Z" resname="warning">
         <source>warning</source>
         <target>Warning</target>

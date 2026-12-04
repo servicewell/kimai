@@ -2,6 +2,54 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file source-language="en" target-language="sv" datatype="plaintext" original="messages.en.xlf">
     <body>
+      <trans-unit id="outlook.booking_lane" resname="outlook.booking_lane">
+        <source>outlook.booking_lane</source>
+        <target>Kalender</target>
+      </trans-unit>
+      <trans-unit id="outlook.time_lane" resname="outlook.time_lane">
+        <source>outlook.time_lane</source>
+        <target>Registrerad tid</target>
+      </trans-unit>
+      <trans-unit id="outlook.show" resname="outlook.show">
+        <source>outlook.show</source>
+        <target>Visa Outlook-möten</target>
+      </trans-unit>
+      <trans-unit id="outlook.connect" resname="outlook.connect">
+        <source>outlook.connect</source>
+        <target>Anslut Outlook</target>
+      </trans-unit>
+      <trans-unit id="outlook.reconnect" resname="outlook.reconnect">
+        <source>outlook.reconnect</source>
+        <target>Återanslut Outlook</target>
+      </trans-unit>
+      <trans-unit id="outlook.disconnect" resname="outlook.disconnect">
+        <source>outlook.disconnect</source>
+        <target>Koppla från Outlook</target>
+      </trans-unit>
+      <trans-unit id="outlook.customer_suggestion" resname="outlook.customer_suggestion">
+        <source>outlook.customer_suggestion</source>
+        <target>Kundförslaget bygger på dina tidigare val för organisatörens e-postdomän.</target>
+      </trans-unit>
+      <trans-unit id="outlook.remember" resname="outlook.remember">
+        <source>outlook.remember</source>
+        <target>Kom ihåg kunden, projektet och aktiviteten för den här mötesserien</target>
+      </trans-unit>
+      <trans-unit id="outlook.busy" resname="outlook.busy">
+        <source>outlook.busy</source>
+        <target>Upptagen</target>
+      </trans-unit>
+      <trans-unit id="outlook.record" resname="outlook.record">
+        <source>outlook.record</source>
+        <target>Registrera tid</target>
+      </trans-unit>
+      <trans-unit id="outlook.recorded" resname="outlook.recorded">
+        <source>outlook.recorded</source>
+        <target>Registrerad</target>
+      </trans-unit>
+      <trans-unit id="outlook.unavailable" resname="outlook.unavailable">
+        <source>outlook.unavailable</source>
+        <target>Outlook kunde inte läsas in. Försök igen eller anslut kalendern på nytt.</target>
+      </trans-unit>
       <trans-unit id="N7mikjJ" resname="time_tracking" xml:space="preserve">
         <source>Time Tracking</source>
         <target state="translated">Tidsrapportering</target>

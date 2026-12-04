@@ -64,7 +64,8 @@ class TimesheetEditForm extends AbstractType
 
             $activity = $entry->getActivity();
             $project = $entry->getProject();
-            $customer = $project?->getCustomer();
+            /** @var Customer|null $customer */
+            $customer = $project?->getCustomer() ?? $options['suggested_customer'];
 
             if (null !== $entry->getId()) {
                 $isNew = false;
@@ -105,6 +106,34 @@ class TimesheetEditForm extends AbstractType
             $this->addDuration($builder, $options, (!$options['allow_begin_datetime'] || !$options['allow_end_datetime']), $isNew);
         }
 
+        if ($options['preserve_initial_interval']) {
+            // The pickers show minutes and only one date. Unedited imports must retain
+            // their original seconds, DST offset and end date before validation runs.
+            $interval = null;
+            $builder->addEventListener(FormEvents::PRE_SUBMIT, static function (FormEvent $event) use (&$interval): void {
+                $form = $event->getForm();
+                $submitted = $event->getData();
+                if (!\is_array($submitted)) {
+                    return;
+                }
+                foreach (['begin_date', 'begin_time', 'end_time', 'duration'] as $name) {
+                    if ($form->has($name) && ($submitted[$name] ?? '') !== ($form->get($name)->getViewData() ?? '')) {
+                        return;
+                    }
+                }
+                $entry = $form->getData();
+                if ($entry instanceof Timesheet && $entry->getBegin() !== null && $entry->getEnd() !== null) {
+                    $interval = [clone $entry->getBegin(), clone $entry->getEnd()];
+                }
+            });
+            $builder->addEventListener(FormEvents::SUBMIT, static function (FormEvent $event) use (&$interval): void {
+                $entry = $event->getData();
+                if ($interval !== null && $entry instanceof Timesheet) {
+                    $entry->setBegin($interval[0])->setEnd($interval[1]);
+                }
+            }, -1);
+        }
+
         if ($this->systemConfiguration->isBreakTimeEnabled()) {
             $builder->add('break', DurationType::class, ['label' => 'break', 'required' => false, 'icon' => 'break']);
         }
@@ -120,6 +149,7 @@ class TimesheetEditForm extends AbstractType
         if ($this->showCustomer($options, $isNew, $customerCount)) {
             $builder->add('customer', CustomerType::class, [
                 'choices' => $customers,
+                'help' => $options['suggested_customer'] === null ? null : 'outlook.customer_suggestion',
                 'data' => $customer,
                 'required' => false,
                 'placeholder' => '',
@@ -470,6 +500,8 @@ class TimesheetEditForm extends AbstractType
             'allow_begin_datetime' => true,
             'allow_end_datetime' => true,
             'allow_duration' => false,
+            'preserve_initial_interval' => false,
+            'suggested_customer' => null,
             'duration_minutes' => null,
             'duration_hours' => $maxHours,
             'attr' => [
@@ -478,5 +510,6 @@ class TimesheetEditForm extends AbstractType
                 'data-msg-error' => 'action.update.error',
             ],
         ]);
+        $resolver->setAllowedTypes('suggested_customer', ['null', Customer::class]);
     }
 }

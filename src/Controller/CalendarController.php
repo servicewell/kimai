@@ -11,6 +11,8 @@ namespace App\Controller;
 
 use App\Calendar\CalendarQuery;
 use App\Calendar\CalendarService;
+use App\Calendar\OutlookAccounts;
+use App\Calendar\OutlookGraph;
 use App\Configuration\SystemConfiguration;
 use App\Entity\User;
 use App\Form\Toolbar\CalendarToolbarForm;
@@ -36,7 +38,7 @@ final class CalendarController extends AbstractController
 
     #[Route(path: '/', name: 'calendar', methods: ['GET'])]
     #[Route(path: '/{profile}', name: 'calendar_user', methods: ['GET'])]
-    public function userCalendar(Request $request): Response
+    public function userCalendar(Request $request, OutlookGraph $outlook, OutlookAccounts $accounts): Response
     {
         $currentUser = $this->getUser();
         $profile = $currentUser;
@@ -103,6 +105,8 @@ final class CalendarController extends AbstractController
         return $this->render('calendar/user.html.twig', [
             'page_setup' => $page,
             'initial_view' => $query->getView(),
+            'outlook_enabled' => $currentUser === $profile && $outlook->enabled(),
+            'outlook_connected' => $currentUser === $profile && $outlook->enabled() && $accounts->connection($currentUser) !== null,
             'initial_date' => $query->getDate(),
             'form' => $form->createView(),
             'user' => $profile,
