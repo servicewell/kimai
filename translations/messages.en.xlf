@@ -18,6 +18,10 @@
         <source>outlook.connect</source>
         <target>Connect Outlook</target>
       </trans-unit>
+      <trans-unit id="outlook.reconnect" resname="outlook.reconnect">
+        <source>outlook.reconnect</source>
+        <target>Reconnect Outlook</target>
+      </trans-unit>
       <trans-unit id="outlook.disconnect" resname="outlook.disconnect">
         <source>outlook.disconnect</source>
         <target>Disconnect Outlook</target>

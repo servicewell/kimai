@@ -13,4 +13,5 @@ final class OutlookMailboxException extends \UnexpectedValueException
 {
     public const UNAVAILABLE = 'outlook.mailbox_unavailable';
     public const MISMATCH = 'outlook.mailbox_mismatch';
+    public const DIFFERENT_MAILBOX = 'outlook.different_mailbox';
 }

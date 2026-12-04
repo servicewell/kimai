@@ -20,13 +20,22 @@ final class OutlookGraph
     private const FIELDS = 'id,iCalUId,seriesMasterId,subject,start,end,isAllDay,isCancelled,responseStatus,sensitivity';
     private const SCOPE = 'https://graph.microsoft.com/Calendars.ReadBasic offline_access';
 
+    /** @param array<string, array{tenant: string, clientId: string, managedIdentityClientId: string}> $managedIdentityProfiles */
     public function __construct(
         private HttpClientInterface $http,
         private string $tenant,
         private string $clientId,
         private string $clientSecret,
         private string $managedIdentityClientId = '',
+        string $defaultUri = '',
+        array $managedIdentityProfiles = [],
     ) {
+        $profile = $managedIdentityProfiles[rtrim($defaultUri, '/')] ?? null;
+        if ($profile !== null && $tenant === '' && $clientId === '' && $clientSecret === '' && $managedIdentityClientId === '') {
+            $this->tenant = $profile['tenant'];
+            $this->clientId = $profile['clientId'];
+            $this->managedIdentityClientId = $profile['managedIdentityClientId'];
+        }
     }
 
     public function enabled(): bool

@@ -20,6 +20,31 @@ final class OutlookGraphTest extends TestCase
 {
     public const TENANT = '11111111-1111-1111-1111-111111111111';
 
+    public function testServerUriSelectsManagedIdentityOnlyWithoutExplicitConfiguration(): void
+    {
+        $uri = 'https://time.example.com';
+        $profiles = [$uri => ['tenant' => self::TENANT, 'clientId' => 'app', 'managedIdentityClientId' => 'vm']];
+        $metadata = new MockResponse('{"access_token":"assertion"}');
+        $exchange = new MockResponse('{"access_token":"access","refresh_token":"refresh","expires_in":3600}');
+        $http = new MockHttpClient([$metadata, $exchange]);
+        $graph = new OutlookGraph($http, '', '', '', '', $uri . '/', $profiles);
+        self::assertTrue($graph->enabled());
+        $graph->token(['refresh_token' => 'refresh', 'grant_type' => 'refresh_token']);
+        parse_str((string) parse_url($metadata->getRequestUrl(), PHP_URL_QUERY), $query);
+        self::assertSame('vm', $query['client_id']);
+        self::assertSame('https://login.microsoftonline.com/' . self::TENANT . '/oauth2/v2.0/token', $exchange->getRequestUrl());
+        parse_str($exchange->getRequestOptions()['body'], $body);
+        self::assertSame('app', $body['client_id']);
+        self::assertArrayNotHasKey('client_secret', $body);
+
+        self::assertFalse((new OutlookGraph($http, '', '', '', '', 'https://localhost:8443', $profiles))->enabled());
+        self::assertFalse((new OutlookGraph($http, '', 'partial', '', '', $uri, $profiles))->enabled());
+        $override = new OutlookGraph($http, self::TENANT, 'override', 'secret', '', $uri, $profiles);
+        self::assertTrue($override->enabled());
+        parse_str((string) parse_url($override->authorize('callback', 'state', 'verifier', 'user@example.com'), PHP_URL_QUERY), $params);
+        self::assertSame('override', $params['client_id']);
+    }
+
     public function testDelegatedFlowAndOwner(): void
     {
         $graph = new OutlookGraph(new OutlookHttpClient(), self::TENANT, 'client', 'secret');

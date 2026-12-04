@@ -600,7 +600,7 @@ export default class KimaiCalendar {
             }
             jsEvent.preventDefault();
             if (event.extendedProps.quickVersion) {
-                this.recordOutlookMeeting(el, event.url, event.extendedProps.quickVersion);
+                this.recordOutlookMeeting(el, event.url, event.extendedProps.quickVersion, outlook.dataset.recordToken);
             } else if (event.url) {
                 MODAL.openUrlInModal(event.url);
             }
@@ -642,32 +642,15 @@ export default class KimaiCalendar {
         }
     }
 
-    /** Submit Kimai's own CSRF-protected form, including its locale-specific date fields. */
-    async recordOutlookMeeting(element, url, version) {
+    async recordOutlookMeeting(element, url, version, token) {
         if (element.getAttribute('aria-busy') === 'true') {
             return;
         }
         element.setAttribute('aria-busy', 'true');
         try {
-            const response = await fetch(url, {headers: {'Accept': 'text/html', 'X-Requested-With': 'XMLHttpRequest'}});
-            if (response.status === 204) {
-                document.dispatchEvent(new Event('kimai.timesheetUpdate'));
-                return;
-            }
-            if (response.redirected) {
-                window.location.assign(url);
-                return;
-            }
-            const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-            const original = page.querySelector('form[name="timesheet_edit_form"]');
-            if (!response.ok || !original || !original.checkValidity()) {
-                this.kimai.getPlugin('modal').openUrlInModal(url);
-                return;
-            }
-            const values = new FormData(original);
-            values.set('outlook_quick', version);
-            const saved = await fetch(original.action, {
-                method: 'POST', body: values, headers: {'X-Requested-With': 'XMLHttpRequest'},
+            const saved = await fetch(url, {
+                method: 'POST', body: new URLSearchParams({outlook_quick: version, _token: token}),
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
             });
             if (saved.status === 204) {
                 document.dispatchEvent(new Event('kimai.timesheetUpdate'));

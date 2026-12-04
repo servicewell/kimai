@@ -15,9 +15,14 @@ use App\Entity\Customer;
 use App\Entity\OutlookRecording;
 use App\Entity\Project;
 use App\Entity\Timesheet;
+use App\Entity\TimesheetMeta;
+use App\Event\TimesheetMetaDefinitionEvent;
 use App\Tests\Calendar\OutlookGraphTest;
 use App\Tests\Mocks\OutlookHttpClient;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 #[Group('integration')]
 final class OutlookControllerTest extends AbstractControllerBaseTestCase
@@ -54,7 +59,8 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
 
         $this->request($client, '/timesheet/outlook?event=first');
         $form = $client->getCrawler()->filter('form[name=timesheet_edit_form]')->form();
-        $values = ['timesheet_edit_form[project]' => 1, 'timesheet_edit_form[activity]' => 1, 'timesheet_edit_form[rememberSeries]' => true];
+        self::assertArrayHasKey('rememberSeries', $form->getPhpValues()['timesheet_edit_form']);
+        $values = ['timesheet_edit_form[project]' => 1, 'timesheet_edit_form[activity]' => 1];
         $form->setValues($values);
         $staleAction = preg_replace('/version=[a-f0-9]+/', 'version=stale', $form->getUri());
         self::assertNotNull($staleAction);
@@ -92,6 +98,7 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         $selector = 'form[name=timesheet_edit_form]';
         $this->request($client, '/timesheet/outlook?event=colleague');
         $form = $client->getCrawler()->filter($selector)->form();
+        self::assertFalse($form->has('timesheet_edit_form[rememberSeries]'));
         self::assertSame('', $form->getPhpValues()['timesheet_edit_form']['customer']);
         self::assertSame('', $form->getPhpValues()['timesheet_edit_form']['project']);
         $this->request($client, '/timesheet/outlook?event=external');
@@ -113,6 +120,7 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         $this->request($client, '/timesheet/outlook?event=second');
         $form = $client->getCrawler()->filter($selector)->form();
         self::assertSame('1', $form->getPhpValues()['timesheet_edit_form']['project']);
+        self::assertSame('1', $form->getPhpValues()['timesheet_edit_form']['activity']);
         $saved = $em->find(Timesheet::class, $saved->getId());
         self::assertNotNull($saved);
         self::assertSame(1, $saved->getProject()?->getId());
@@ -131,6 +139,174 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         self::assertCount(0, $client->getCrawler()->filter('#outlook-visible'));
         $this->request($client, '/outlook/events?start=2026-10-23&end=2026-10-26');
         self::assertSame(503, $client->getResponse()->getStatusCode());
+    }
+
+    public function testSinglePostRecordsRememberedSeriesAndReturnsConflictsForReview(): void
+    {
+        $client = $this->getClientForAuthenticatedUser();
+        self::assertInstanceOf(\Symfony\Bundle\FrameworkBundle\KernelBrowser::class, $client);
+        $client->disableReboot();
+        $http = new OutlookHttpClient();
+        self::getContainer()->set(OutlookGraph::class, new OutlookGraph($http, OutlookGraphTest::TENANT, 'client', 'secret'));
+        $accounts = self::getContainer()->get(\App\Calendar\OutlookAccounts::class);
+        self::assertInstanceOf(\App\Calendar\OutlookAccounts::class, $accounts);
+        $accounts->connect($this->getUserByRole(), 'code', 'verifier', 'https://localhost/cb');
+
+        $first = $this->request($client, '/timesheet/outlook?event=first');
+        $client->submit($first->filter('form[name=timesheet_edit_form]')->form(), ['timesheet_edit_form[project]' => 1, 'timesheet_edit_form[activity]' => 1]);
+        $page = $this->request($client, '/calendar/');
+        $token = $page->filter('#outlook-visible')->attr('data-record-token');
+        self::assertNotNull($token);
+        $this->request($client, '/outlook/events?start=2026-10-23&end=2026-10-26');
+        /** @var list<array{id: string, url: string, quickVersion: ?string}> $feed */
+        $feed = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $events = array_column($feed, null, 'id');
+        $url = $events['second']['url'];
+        $values = ['_token' => $token, 'outlook_quick' => $events['second']['quickVersion']];
+        $records = $this->getEntityManager()->getRepository(OutlookRecording::class);
+        $reads = $http->getRequestsCount();
+        $client->xmlHttpRequest('POST', $url, ['outlook_quick' => $values['outlook_quick']]);
+        self::assertResponseStatusCodeSame(403);
+        self::assertSame($reads, $http->getRequestsCount());
+        $client->xmlHttpRequest('POST', $url, ['_token' => $token, 'outlook_quick' => 'stale']);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(1, $records->count([]));
+
+        $dispatcher = self::getContainer()->get('event_dispatcher');
+        self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        $field = (new TimesheetMeta())->setName('location')->setType(ChoiceType::class)->setIsRequired(true)
+            ->setOptions(['choices' => ['Office' => 'office', 'Home' => 'home'], 'expanded' => true]);
+        $dispatcher->addListener(TimesheetMetaDefinitionEvent::class, static function (TimesheetMetaDefinitionEvent $event) use ($field): void {
+            $event->getEntity()->setMetaField(clone $field);
+        });
+        $client->xmlHttpRequest('POST', $url, $values);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(1, $records->count([]));
+
+        $field->setValue('office');
+        $reads = $http->getRequestsCount();
+        $client->xmlHttpRequest('POST', $url, $values);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame($reads + 1, $http->getRequestsCount());
+        $client->xmlHttpRequest('POST', $url, $values);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame(2, $records->count([]));
+
+        // The private occurrence overlaps the newly recorded one.
+        $client->xmlHttpRequest('POST', $events['private']['url'], ['_token' => $token, 'outlook_quick' => $events['private']['quickVersion']]);
+        self::assertResponseStatusCodeSame(409);
+        self::assertSame(2, $records->count([]));
+        $modal = $client->request('GET', $events['private']['url'] . '&review=1', server: ['HTTP_X_REQUESTED_WITH' => 'Kimai-Modal']);
+        self::assertCount(1, $modal->filter('#form_modal form .invalid-feedback'));
+    }
+
+    public function testQuickRecordingBeforeTheMeetingEnds(): void
+    {
+        $client = $this->getClientForAuthenticatedUser();
+        self::assertInstanceOf(\Symfony\Bundle\FrameworkBundle\KernelBrowser::class, $client);
+        $client->disableReboot();
+        $http = new OutlookHttpClient();
+        self::getContainer()->set(OutlookGraph::class, new OutlookGraph($http, OutlookGraphTest::TENANT, 'client', 'secret'));
+        $accounts = self::getContainer()->get(\App\Calendar\OutlookAccounts::class);
+        self::assertInstanceOf(\App\Calendar\OutlookAccounts::class, $accounts);
+        $accounts->connect($this->getUserByRole(), 'code', 'verifier', 'https://localhost/cb');
+
+        $connection = $accounts->connection($this->getUserByRole());
+        self::assertNotNull($connection);
+        $connection->remember('series', 1, 1, 1);
+        $this->getEntityManager()->flush();
+        $page = $this->request($client, '/calendar/');
+        $token = $page->filter('#outlook-visible')->attr('data-record-token');
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
+        foreach (['-15 minutes', '+1 day'] as $index => $offset) {
+            $begin = $now->modify($offset);
+            $end = $begin->modify('+30 minutes');
+            $event = OutlookHttpClient::event('meeting-' . $index);
+            $event['start'] = ['dateTime' => $begin->format('Y-m-d\TH:i:s'), 'timeZone' => 'UTC'];
+            $event['end'] = ['dateTime' => $end->format('Y-m-d\TH:i:s'), 'timeZone' => 'UTC'];
+            $http->setResponseFactory([
+                new MockResponse(json_encode(['value' => [$event]], JSON_THROW_ON_ERROR)),
+                new MockResponse(json_encode($event, JSON_THROW_ON_ERROR)),
+            ]);
+            $this->request($client, '/outlook/events?start=' . $begin->format('Y-m-d') . '&end=' . $end->modify('+1 day')->format('Y-m-d'));
+            /** @var list<array{url: string, quickVersion: ?string}> $rows */
+            $rows = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+            self::assertNotNull($rows[0]['quickVersion']);
+            $client->xmlHttpRequest('POST', $rows[0]['url'], ['outlook_quick' => $rows[0]['quickVersion'], '_token' => $token]);
+            self::assertResponseStatusCodeSame(204);
+        }
+        self::assertSame(2, $this->getEntityManager()->getRepository(OutlookRecording::class)->count([]));
+    }
+
+    public function testUserCanRecordWithoutRememberingSeries(): void
+    {
+        $client = $this->getClientForAuthenticatedUser();
+        self::assertInstanceOf(\Symfony\Bundle\FrameworkBundle\KernelBrowser::class, $client);
+        $client->disableReboot();
+        self::getContainer()->set(OutlookGraph::class, new OutlookGraph(new OutlookHttpClient(), OutlookGraphTest::TENANT, 'client', 'secret'));
+        $accounts = self::getContainer()->get(\App\Calendar\OutlookAccounts::class);
+        self::assertInstanceOf(\App\Calendar\OutlookAccounts::class, $accounts);
+        $accounts->connect($this->getUserByRole(), 'code', 'verifier', 'https://localhost/cb');
+
+        $this->request($client, '/timesheet/outlook?event=first');
+        $form = $client->getCrawler()->filter('form[name=timesheet_edit_form]')->form();
+        $client->submit($form, ['timesheet_edit_form[project]' => 1, 'timesheet_edit_form[activity]' => 1, 'timesheet_edit_form[rememberSeries]' => false]);
+        self::assertSame(1, $this->getEntityManager()->getRepository(OutlookRecording::class)->count([]));
+
+        $this->request($client, '/timesheet/outlook?event=second');
+        $values = $client->getCrawler()->filter('form[name=timesheet_edit_form]')->form()->getPhpValues();
+        self::assertSame('', $values['timesheet_edit_form']['project']);
+        self::assertSame('', $values['timesheet_edit_form']['activity']);
+    }
+
+    public function testReconnectAfterExpiredGrantKeepsChoices(): void
+    {
+        $client = $this->getClientForAuthenticatedUser();
+        self::assertInstanceOf(\Symfony\Bundle\FrameworkBundle\KernelBrowser::class, $client);
+        $client->disableReboot();
+        $http = new OutlookHttpClient(expires: 1);
+        self::getContainer()->set(OutlookGraph::class, new OutlookGraph($http, OutlookGraphTest::TENANT, 'client', 'secret'));
+        $accounts = self::getContainer()->get(\App\Calendar\OutlookAccounts::class);
+        self::assertInstanceOf(\App\Calendar\OutlookAccounts::class, $accounts);
+        $user = $this->getUserByRole();
+        $accounts->connect($user, 'code', 'verifier', 'https://localhost/cb');
+        $connection = $accounts->connection($user);
+        self::assertNotNull($connection);
+        $connection->remember('series', 1, 1, 1);
+        $connection->observeCustomer('customer.test', 1);
+        $this->getEntityManager()->flush();
+        $before = $connection->credentials();
+
+        $http->setResponseFactory(new MockResponse('{"error":"invalid_grant"}', ['http_code' => 400]));
+        $this->request($client, '/outlook/events?start=2026-10-23&end=2026-10-26');
+        self::assertResponseStatusCodeSame(503);
+        $errorForm = $this->request($client, '/calendar/')->filter('#outlook-unavailable')->selectButton('Reconnect Outlook')->form();
+        $client->submit($errorForm);
+        parse_str((string) parse_url((string) $client->getResponse()->headers->get('Location'), PHP_URL_QUERY), $params);
+        self::assertIsString($params['state']);
+        $client->request('GET', '/auth/outlook/callback?error=access_denied&state=' . $params['state']);
+        self::assertResponseRedirects();
+        $connection = $accounts->connection($user);
+        self::assertNotNull($connection);
+        self::assertSame($before, $connection->credentials());
+        self::assertSame([1, 1, 1], $connection->assignment('series'));
+        self::assertSame(1, $connection->domainCustomer('customer.test'));
+
+        $preferences = $this->request($client, '/profile/' . $user->getUserIdentifier() . '/prefs');
+        $client->submit($preferences->selectButton('Reconnect Outlook')->form());
+        parse_str((string) parse_url((string) $client->getResponse()->headers->get('Location'), PHP_URL_QUERY), $params);
+        self::assertIsString($params['state']);
+        $http->setResponseFactory([
+            new MockResponse('{"access_token":"renewed-access","refresh_token":"renewed-refresh","expires_in":3600}'),
+            new MockResponse(json_encode(['id' => 'fixture-calendar', 'owner' => ['address' => $user->getEmail()]], JSON_THROW_ON_ERROR)),
+        ]);
+        $client->request('GET', '/auth/outlook/callback?code=renew&state=' . $params['state']);
+        self::assertResponseRedirects();
+        $connection = $accounts->connection($user);
+        self::assertNotNull($connection);
+        self::assertSame('renewed-access', $accounts->access($user)[1]);
+        self::assertSame([1, 1, 1], $connection->assignment('series'));
+        self::assertSame(1, $connection->domainCustomer('customer.test'));
     }
 
     public function testGraphThrottlingLeavesOrdinaryCalendarAvailable(): void
@@ -160,5 +336,7 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         self::assertSame(403, $client->getResponse()->getStatusCode());
         $client->request('POST', '/en/outlook/disconnect');
         self::assertSame(403, $client->getResponse()->getStatusCode());
+        $client->request('POST', '/en/outlook/reconnect');
+        self::assertResponseStatusCodeSame(403);
     }
 }

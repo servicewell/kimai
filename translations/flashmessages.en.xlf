@@ -14,6 +14,14 @@
         <source>outlook.mailbox_unavailable</source>
         <target>Microsoft could not find an available Outlook mailbox for your account in the selected Entra tenant. Ask your administrator to check which tenant hosts your mailbox.</target>
       </trans-unit>
+      <trans-unit id="outlook.reconnected" resname="outlook.reconnected">
+        <source>outlook.reconnected</source>
+        <target>Outlook is reconnected. Your saved choices are available.</target>
+      </trans-unit>
+      <trans-unit id="outlook.different_mailbox" resname="outlook.different_mailbox">
+        <source>outlook.different_mailbox</source>
+        <target>Choose the same Outlook mailbox you connected previously.</target>
+      </trans-unit>
       <trans-unit id="outlook.mailbox_mismatch" resname="outlook.mailbox_mismatch">
         <source>outlook.mailbox_mismatch</source>
         <target>The calendar owner and your Kimai account have different email addresses. Connect with the work account that matches your Kimai profile.</target>

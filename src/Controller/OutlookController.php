@@ -33,7 +33,8 @@ final class OutlookController extends AbstractController
 
     /** Start a PKCE challenge bound to the current Kimai session and user. */
     #[Route(path: '/connect', name: 'outlook_connect', methods: ['POST'])]
-    public function connect(Request $request, OutlookGraph $graph, RateLimiterFactory $outlookConnectLimiter): Response
+    #[Route(path: '/reconnect', name: 'outlook_reconnect', defaults: ['reconnect' => true], methods: ['POST'])]
+    public function connect(Request $request, OutlookGraph $graph, RateLimiterFactory $outlookConnectLimiter, bool $reconnect = false): Response
     {
         $this->checkAction($request);
         if (!$graph->enabled()) {
@@ -45,7 +46,7 @@ final class OutlookController extends AbstractController
         $state = bin2hex(random_bytes(32));
         $verifier = bin2hex(random_bytes(32));
         $callback = $this->generateUrl('outlook_callback', [], UrlGeneratorInterface::ABSOLUTE_URL);
-        $request->getSession()->set('outlook.challenge', [$state, $verifier, $this->getUser()->getId(), time(), $callback]);
+        $request->getSession()->set('outlook.challenge', [$state, $verifier, $this->getUser()->getId(), time(), $callback, $reconnect]);
 
         return $this->redirect($graph->authorize($callback, $state, $verifier, $this->getUser()->getEmail() ?? ''));
     }
@@ -54,7 +55,7 @@ final class OutlookController extends AbstractController
     public function callback(Request $request, OutlookAccounts $accounts): Response
     {
         $challenge = $request->getSession()->remove('outlook.challenge');
-        if (!\is_array($challenge) || \count($challenge) !== 5 || !\is_string($challenge[0]) || !\is_string($challenge[1])
+        if (!\is_array($challenge) || !\in_array(\count($challenge), [5, 6], true) || !\is_string($challenge[0]) || !\is_string($challenge[1])
             || !\is_int($challenge[3]) || !\is_string($challenge[4]) || $challenge[2] !== $this->getUser()->getId()
             || $challenge[3] < time() - 600 || !hash_equals($challenge[0], $request->query->getString('state'))) {
             throw $this->createAccessDeniedException('Expired Outlook request');
@@ -64,7 +65,11 @@ final class OutlookController extends AbstractController
             $this->addFlash('warning', $request->query->getString('error') === 'access_denied' ? 'outlook.consent_denied' : 'outlook.connect_failed');
         } else {
             try {
-                $accounts->connect($this->getUser(), $code, $challenge[1], $challenge[4]);
+                $reconnect = ($challenge[5] ?? false) === true;
+                $accounts->connect($this->getUser(), $code, $challenge[1], $challenge[4], $reconnect);
+                if ($reconnect) {
+                    $this->addFlash('success', 'outlook.reconnected');
+                }
             } catch (OutlookMailboxException $error) {
                 $this->addFlash('warning', $error->getMessage());
             } catch (\Exception) {
@@ -125,7 +130,7 @@ final class OutlookController extends AbstractController
                 } elseif ($canCreate) {
                     $url = $this->generateUrl('outlook_entry', ['event' => $meeting->id]);
                     $assignment = $recorder->mapping($user, $connection, $meeting);
-                    if ($assignment !== null && $meeting->end->getTimestamp() <= time()) {
+                    if ($assignment !== null) {
                         [$project, $activity] = $assignment;
                         $title .= ' · ' . $project->getCustomer()?->getName() . ' / ' . $project->getName() . ' / ' . $activity->getName();
                         $version = $recorder->version($connection, $meeting);

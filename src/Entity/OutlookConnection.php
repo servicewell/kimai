@@ -38,6 +38,11 @@ class OutlookConnection
         return hash('sha256', $this->mailbox . "\0" . $providerId);
     }
 
+    public function matchesMailbox(string $mailbox): bool
+    {
+        return $this->mailbox === $mailbox;
+    }
+
     public function credentials(): string
     {
         return $this->credentials;

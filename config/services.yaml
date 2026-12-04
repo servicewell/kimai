@@ -68,6 +68,12 @@ services:
             $clientId: '%env(OUTLOOK_CLIENT_ID)%'
             $clientSecret: '%env(OUTLOOK_CLIENT_SECRET)%'
             $managedIdentityClientId: '%env(OUTLOOK_MANAGED_IDENTITY_CLIENT_ID)%'
+            $defaultUri: '%env(DEFAULT_URI)%'
+            $managedIdentityProfiles:
+                'https://time.servicewell.se':
+                    tenant: '571944bb-7f47-4174-a74b-3437234569cb'
+                    clientId: 'd9fa12c3-f278-4498-ac4c-fa2a6b6d167f'
+                    managedIdentityClientId: '5f111642-b46f-4bfc-b742-498ee476f6e7'
 
     App\Calendar\OutlookAccounts:
         arguments:

@@ -98,6 +98,10 @@ final class TimesheetController extends TimesheetAbstractController
         if (!$recorder->canRecord()) {
             throw $this->createAccessDeniedException();
         }
+        $quick = $request->isMethod('POST') && $request->request->has('outlook_quick');
+        if ($quick && !$this->isCsrfTokenValid('timesheet_edit', $request->request->getString('_token'))) {
+            throw $this->createAccessDeniedException();
+        }
         $id = $request->query->getString('event');
         if ($id === '' || \strlen($id) > 1024) {
             throw $this->createNotFoundException();
@@ -107,7 +111,7 @@ final class TimesheetController extends TimesheetAbstractController
             [$connection, $access] = $accounts->access($user);
             $meeting = $graph->meeting($access, $id);
         } catch (\Exception) {
-            if ($request->headers->get('X-Requested-With') === 'Kimai-Modal') {
+            if ($quick || $request->headers->get('X-Requested-With') === 'Kimai-Modal') {
                 return new Response(null, Response::HTTP_SERVICE_UNAVAILABLE);
             }
             $this->flashWarning('outlook.unavailable');
@@ -139,26 +143,34 @@ final class TimesheetController extends TimesheetAbstractController
         }
         $form = $this->createForm(TimesheetEditForm::class, $entry, $options);
         if ($meeting->series !== null) {
-            $form->add('rememberSeries', CheckboxType::class, ['mapped' => false, 'required' => false, 'label' => 'outlook.remember']);
+            $form->add('rememberSeries', CheckboxType::class, ['mapped' => false, 'required' => false, 'data' => true, 'label' => 'outlook.remember']);
         }
-        $form->handleRequest($request);
+        if ($quick) {
+            $values = $this->initialOutlookFormValues($form);
+            if ($values === null) {
+                return new Response(null, Response::HTTP_CONFLICT);
+            }
+            $values['_token'] = $request->request->getString('_token');
+            $form->submit($values);
+        } else {
+            $form->handleRequest($request);
+        }
         if (!$form->isSubmitted() && $request->query->getBoolean('review')) {
             $form->addError(new FormError($translator->trans('outlook.review', domain: 'flashmessages')));
         }
         if ($form->isSubmitted() && $form->isValid()) {
             try {
-                $quick = $request->request->has('outlook_quick');
                 $version = $quick ? $request->request->getString('outlook_quick') : $request->query->getString('version');
                 $remember = $form->has('rememberSeries') && $form->get('rememberSeries')->getData() === true;
                 if ($recorder->save($user, $meeting, $entry, $version, $quick, $remember)) {
-                    if ($quick && $request->isXmlHttpRequest()) {
+                    if ($quick) {
                         return new Response(null, Response::HTTP_NO_CONTENT);
                     }
                     $this->flashSuccess('action.update.success');
 
                     return $this->redirectToRoute('calendar', $back);
                 }
-                if ($quick && $request->isXmlHttpRequest()) {
+                if ($quick) {
                     return new Response(null, Response::HTTP_CONFLICT);
                 }
 
@@ -168,6 +180,10 @@ final class TimesheetController extends TimesheetAbstractController
             }
         }
 
+        if ($quick) {
+            return new Response(null, Response::HTTP_CONFLICT);
+        }
+
         $response = $this->render('timesheet/edit.html.twig', [
             'page_setup' => $this->createPageSetup(), 'route_back' => 'calendar', 'timesheet' => $entry,
             'form' => $form->createView(), 'template' => $this->getTrackingMode()->getEditTemplate(),
@@ -175,6 +191,33 @@ final class TimesheetController extends TimesheetAbstractController
         $response->headers->set('Cache-Control', 'private, no-store');
 
         return $response;
+    }
+
+    /** @return array<string, mixed>|null The prepared form defaults, or null if a field needs user input. */
+    private function initialOutlookFormValues(FormInterface $form): ?array
+    {
+        $values = [];
+        foreach ($form as $name => $field) {
+            if ($field->isDisabled()) {
+                continue;
+            }
+            $config = $field->getConfig();
+            // Expanded choices submit their selected value(s) as one group.
+            if ($config->getCompound() && !$config->getOption('expanded', false)) {
+                $value = $this->initialOutlookFormValues($field);
+                if ($value === null) {
+                    return null;
+                }
+            } else {
+                $value = $field->getViewData();
+                if ($field->isRequired() && ($value === null || $value === '' || $value === [])) {
+                    return null;
+                }
+            }
+            $values[$name] = $value;
+        }
+
+        return $values;
     }
 
     protected function getCreateForm(Timesheet $entry): FormInterface

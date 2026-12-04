@@ -19,6 +19,8 @@ final class OutlookConnectionTest extends TestCase
     {
         $connection = new OutlookConnection(new User(), 'mailbox', 'old');
         $other = new OutlookConnection(new User(), 'other', 'unused');
+        self::assertTrue($connection->matchesMailbox('mailbox'));
+        self::assertFalse($connection->matchesMailbox('other'));
         $connection->renew('new');
         self::assertSame('new', $connection->credentials());
         self::assertNotSame($connection->key('id'), $other->key('id'));

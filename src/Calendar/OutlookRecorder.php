@@ -147,7 +147,7 @@ final class OutlookRecorder
             }
             if ($quick) {
                 $saved = $this->mapping($user, $connection, $meeting);
-                if ($meeting->end->getTimestamp() > time() || $saved === null || $saved !== [$entry->getProject(), $entry->getActivity()]
+                if ($saved === null || $saved !== [$entry->getProject(), $entry->getActivity()]
                     || $entry->getBegin()?->getTimestamp() !== $meeting->begin->getTimestamp()
                     || $entry->getEnd()->getTimestamp() !== $meeting->end->getTimestamp() || $this->repository->hasRecordForTime($entry)) {
                     return false;

@@ -28,15 +28,24 @@ final class OutlookAccounts
     }
 
     /** Exchange the single-use grant and verify the owner before persisting credentials. */
-    public function connect(User $user, string $code, string $verifier, string $callback): void
+    public function connect(User $user, string $code, string $verifier, string $callback, bool $reconnect = false): void
     {
         $tokens = $this->graph->token(['grant_type' => 'authorization_code', 'code' => $code, 'code_verifier' => $verifier, 'redirect_uri' => $callback]);
         $mailbox = $this->graph->mailbox($tokens['access'], $user->getEmail() ?? '');
-        $this->locked($user, function (?OutlookConnection $existing) use ($user, $mailbox, $tokens): void {
-            if ($existing !== null) {
+        $this->locked($user, function (?OutlookConnection $existing) use ($user, $mailbox, $tokens, $reconnect): void {
+            if ($reconnect) {
+                if ($existing === null) {
+                    throw new ConflictHttpException('The Outlook connection was removed');
+                }
+                if (!$existing->matchesMailbox($mailbox)) {
+                    throw new OutlookMailboxException(OutlookMailboxException::DIFFERENT_MAILBOX);
+                }
+                $existing->renew($this->seal($user, $tokens));
+            } elseif ($existing !== null) {
                 throw new ConflictHttpException('Disconnect the existing Outlook account first');
+            } else {
+                $this->em->persist(new OutlookConnection($user, $mailbox, $this->seal($user, $tokens)));
             }
-            $this->em->persist(new OutlookConnection($user, $mailbox, $this->seal($user, $tokens)));
             $this->em->flush();
         });
     }

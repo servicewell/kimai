@@ -14,6 +14,14 @@
         <source>outlook.mailbox_unavailable</source>
         <target>Microsoft hittar ingen tillgänglig Outlook-brevlåda för ditt konto i den valda Entra-katalogen. Be administratören kontrollera vilken katalog som hanterar din brevlåda.</target>
       </trans-unit>
+      <trans-unit id="outlook.reconnected" resname="outlook.reconnected">
+        <source>outlook.reconnected</source>
+        <target>Outlook är återanslutet. Dina sparade val finns kvar.</target>
+      </trans-unit>
+      <trans-unit id="outlook.different_mailbox" resname="outlook.different_mailbox">
+        <source>outlook.different_mailbox</source>
+        <target>Välj samma Outlook-brevlåda som du anslöt tidigare.</target>
+      </trans-unit>
       <trans-unit id="outlook.mailbox_mismatch" resname="outlook.mailbox_mismatch">
         <source>outlook.mailbox_mismatch</source>
         <target>Kalenderns ägare och ditt Kimai-konto har olika e-postadresser. Anslut med det arbetskonto som matchar din Kimai-profil.</target>

@@ -23,7 +23,7 @@ use PHPUnit\Framework\Attributes\Group;
 #[Group('integration')]
 final class OutlookRecorderTest extends AbstractControllerBaseTestCase
 {
-    public function testOnlyRememberedCompletedOccurrencesCanBeQuickRecorded(): void
+    public function testQuickRecordingRequiresAValidSeriesAssignmentAndAvailableTime(): void
     {
         $client = $this->getClientForAuthenticatedUser();
         $this->request($client, '/calendar/');
@@ -72,11 +72,12 @@ final class OutlookRecorderTest extends AbstractControllerBaseTestCase
         self::assertCount(2, $recorder->recordedMeetings($user, $conn, [$first, $second]));
         self::assertNull($recorder->recorded($this->getUserByRole(User::ROLE_ADMIN), $conn->key($second->occurrence)));
         $future = OutlookHttpClient::event('future');
-        $tomorrow = new \DateTimeImmutable('tomorrow', new \DateTimeZone('UTC'));
+        $tomorrow = $second->end->modify('tomorrow');
         $future['start'] = ['dateTime' => $tomorrow->format('Y-m-d') . 'T09:00:00', 'timeZone' => 'UTC'];
         $future['end'] = ['dateTime' => $tomorrow->format('Y-m-d') . 'T09:30:00', 'timeZone' => 'UTC'];
         $meeting = OutlookMeeting::fromGraph($future);
         self::assertNotNull($meeting);
+        // The running timer still overlaps the following day's occurrence.
         self::assertFalse($recorder->save($user, $meeting, $recorder->prepare($user, $conn, $meeting), $recorder->version($conn, $meeting), true, false));
         $activity = $em->find(Activity::class, 1);
         self::assertNotNull($activity);
