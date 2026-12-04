@@ -2,6 +2,7 @@
 
 {% block body_start %}
     data-title="{{- get_title()|e('html_attr') -}}"
+    {% if app.user is not null %}data-layout-preference-scope="{{ app.request.basePath }}/users/{{ app.user.id }}"{% endif %}
 {%- endblock -%}
 
 {% block after_body_start %}
@@ -202,6 +203,11 @@
 {% endblock %}
 
 {% block navbar_menu_start %}
+    {% if not tabler_bundle.isBoxedLayout() %}
+        <button id="compact-menu-toggle" type="button" class="btn btn-ghost-secondary btn-icon d-none d-lg-inline-flex align-self-start mx-2" aria-pressed="false" aria-label="{{ 'layout.compact_menu'|trans }}" title="{{ 'layout.compact_menu'|trans }}">
+            <i class="fas fa-bars" aria-hidden="true"></i>
+        </button>
+    {% endif %}
     {{ theme_event('\\App\\Event\\ThemeEventMenuStart') }}
 {% endblock %}
 

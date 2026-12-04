@@ -701,6 +701,7 @@ export default class KimaiCalendar {
     getPeriodSummary(events, view) {
         const firstDay = view.activeStart.toISOString().slice(0, 10);
         const afterLastDay = view.activeEnd.toISOString().slice(0, 10);
+        const showWeekends = this.calendar.getOption('weekends');
         const referenceTime = DateTime.fromISO(this.options.now).toMillis();
         const groups = new Map();
         const workIntervals = [];
@@ -711,7 +712,7 @@ export default class KimaiCalendar {
                 continue;
             }
             const date = event.startStr.slice(0, 10);
-            if (date < firstDay || date >= afterLastDay || (this.options.showWeekends === false && DateTime.fromISO(date, {zone: 'UTC'}).weekday > 5)) {
+            if (date < firstDay || date >= afterLastDay || (!showWeekends && DateTime.fromISO(date, {zone: 'UTC'}).weekday > 5)) {
                 continue;
             }
 

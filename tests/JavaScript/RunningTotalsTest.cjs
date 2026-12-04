@@ -52,6 +52,8 @@ function createCalendar(now, dates, timezone = 'UTC', clipboard) {
         KimaiColor: { calculateContrastColor() { return '#000'; } },
     });
     const calendar = Object.create(Calendar.prototype);
+    const options = new Map([['weekends', true]]);
+    calendar.calendar = { getOption: name => options.get(name), setOption: (name, value) => options.set(name, value) };
     calendar.options = { now, timezone, patterns: { title: '{duration}' } };
     calendar.kimai = { getPlugin() { return { formatSeconds: String, formatDuration: String }; }, getConfiguration() { return { get() { return '#fff'; } }; } };
     return { calendar, headers };
@@ -145,7 +147,7 @@ test('customer summary follows the visible range even when the calendar reuses c
         event(calendar, '2026-12-01T09:00:00+01:00', '2026-12-01T13:00:00+01:00', 14400),
     ];
     records.push({ ...records[2], source: {id: 'google-holidays'} });
-    calendar.options.showWeekends = false;
+    calendar.getCalendar().setOption('weekends', false);
     const duration = (type, start, end) => calendar.getPeriodSummary(records, {
         type, activeStart: new Date(start), activeEnd: new Date(end),
     });
@@ -160,6 +162,9 @@ test('customer summary follows the visible range even when the calendar reuses c
         assert.equal(summary.registered, expected);
         assert.equal(summary.worked, expected);
     }
+
+    calendar.getCalendar().setOption('weekends', true);
+    assert.equal(duration('timeGridWeek', '2026-11-23', '2026-11-30').registered, 17400);
 });
 
 test('customer summary groups descriptions only in day view and distinguishes tags and customer IDs', () => {

@@ -1378,6 +1378,18 @@
         <source>recent.activities</source>
         <target>Restart one of your last activities</target>
       </trans-unit>
+      <trans-unit id="calendar.show_sidebar" resname="calendar.show_sidebar">
+        <source>calendar.show_sidebar</source>
+        <target>Show sidebar</target>
+      </trans-unit>
+      <trans-unit id="calendar.show_weekends" resname="calendar.show_weekends">
+        <source>calendar.show_weekends</source>
+        <target>Show weekends</target>
+      </trans-unit>
+      <trans-unit id="layout.compact_menu" resname="layout.compact_menu">
+        <source>layout.compact_menu</source>
+        <target>Compact menu</target>
+      </trans-unit>
       <trans-unit id="calendar.time_comparison" resname="calendar.time_comparison">
         <source>calendar.time_comparison</source>
         <target>Worked / recorded time</target>

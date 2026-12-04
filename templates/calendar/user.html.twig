@@ -1,7 +1,7 @@
 {% extends 'base.html.twig' %}
 {% block main %}
     <div class="row">
-        <div class="col-12 col-md-4 col-lg-3 order-last d-print-none">
+        <div id="calendar-sidebar" class="col-12 col-md-4 col-lg-3 order-last d-print-none">
             {% if form is not null %}
                 {% embed '@theme/embeds/card.html.twig' %}
                     {% block box_class %}{{ form.user is defined and form.user.vars.choices|length > 1 ? 'd-none d-md-block' : 'd-none' }}{% endblock %}
@@ -50,9 +50,19 @@
                 {% endembed %}
             {% endfor %}
         </div>
-        <div class="col-12 col-md-8 col-lg-9 col-print-12">
+        <div class="col-12 col-md col-print-12">
             {% embed '@theme/embeds/card.html.twig' with {fullsize: true}  %}
                 {% block box_body %}
+                    <div class="d-flex flex-wrap gap-3 px-3 pt-2 d-print-none">
+                        <label class="form-check mb-0">
+                            <input id="calendar-show-sidebar" type="checkbox" class="form-check-input" aria-controls="calendar-sidebar" checked disabled>
+                            <span class="form-check-label">{{ 'calendar.show_sidebar'|trans }}</span>
+                        </label>
+                        <label class="form-check mb-0">
+                            <input id="calendar-show-weekends" type="checkbox" class="form-check-input" aria-controls="timesheet_calendar"{% if config.showWeekends %} checked{% endif %} disabled>
+                            <span class="form-check-label">{{ 'calendar.show_weekends'|trans }}</span>
+                        </label>
+                    </div>
                     <div id="timesheet_calendar"></div>
                 {% endblock %}
             {% endembed %}
@@ -222,12 +232,30 @@
                 },
             };
 
-            calendar = new KimaiCalendar(
-                kimai,
-                document.getElementById('{{ calendarSelector }}'),
-                Object.assign({}, calendarOptions, {{ config|json_encode|raw }})
-            );
+            const sidebar = document.getElementById('calendar-sidebar');
+            const showSidebar = document.getElementById('calendar-show-sidebar');
+            const showWeekends = document.getElementById('calendar-show-weekends');
+            const options = Object.assign({}, calendarOptions, {{ config|json_encode|raw }});
+            showSidebar.checked = KimaiStorage.getLayoutPreference('showCalendarSidebar', true);
+            sidebar.hidden = !showSidebar.checked;
+            options.showWeekends = KimaiStorage.getLayoutPreference('showCalendarWeekends', options.showWeekends);
+            showWeekends.checked = options.showWeekends;
+
+            calendar = new KimaiCalendar(kimai, document.getElementById('{{ calendarSelector }}'), options);
             calendar.render();
+
+            showSidebar.addEventListener('change', () => {
+                sidebar.hidden = !showSidebar.checked;
+                KimaiStorage.setLayoutPreference('showCalendarSidebar', showSidebar.checked);
+                calendar.getCalendar().updateSize();
+            });
+            showWeekends.addEventListener('change', () => {
+                calendar.getCalendar().setOption('weekends', showWeekends.checked);
+                KimaiStorage.setLayoutPreference('showCalendarWeekends', showWeekends.checked);
+            });
+            showSidebar.disabled = false;
+            showWeekends.disabled = false;
+            document.addEventListener('kimai.navigation.resize', () => calendar.getCalendar().updateSize());
 
             document.querySelector('.fc-today-button').classList.remove('btn-icon');
             document.querySelector('.fc-header-toolbar').classList.toggle('row');
