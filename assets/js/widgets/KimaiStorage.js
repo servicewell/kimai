@@ -27,4 +27,33 @@ export default class KimaiStorage {
         window.localStorage.removeItem(name);
     }
 
+    /** Read a layout switch for the signed-in user, falling back to the configured default. */
+    static getLayoutPreference(name, defaultValue) {
+        const scope = document.body.dataset.layoutPreferenceScope;
+        if (scope) {
+            try {
+                const value = this.get(`kimai.layout.${scope}.${name}`);
+                if (typeof value === 'boolean') {
+                    return value;
+                }
+            } catch {
+                // Storage may be disabled or contain an invalid value.
+            }
+        }
+
+        return defaultValue;
+    }
+
+    /** Remember a layout switch when the browser allows persistent storage. */
+    static setLayoutPreference(name, value) {
+        const scope = document.body.dataset.layoutPreferenceScope;
+        if (scope) {
+            try {
+                this.set(`kimai.layout.${scope}.${name}`, value);
+            } catch {
+                // The selected layout still applies for the current page.
+            }
+        }
+    }
+
 }

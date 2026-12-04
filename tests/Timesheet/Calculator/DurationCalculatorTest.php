@@ -32,6 +32,20 @@ class DurationCalculatorTest extends TestCase
         self::assertEquals(0, $record->getDuration());
     }
 
+    public function testUnroundedCopyPreservesTheRegisteredDuration(): void
+    {
+        $record = (new Timesheet())->setBegin(new \DateTime('2025-08-06 09:00'))->setEnd(new \DateTime('2025-08-06 09:08'));
+        $record->setTimeRoundingEnabled(false);
+        $record->setDuration(900);
+        $calculator = new DurationCalculator((new RoundingServiceFactory($this))->create());
+        $calculator->calculate($record, []);
+        self::assertSame(900, $record->getDuration(false));
+
+        $record->setDuration(null);
+        $calculator->calculate($record, []);
+        self::assertSame(480, $record->getDuration(false));
+    }
+
     #[DataProvider('getTestData')]
     public function testCalculate($rules, $start, $end, $expectedDuration): void
     {

@@ -13,8 +13,6 @@ use App\API\Serializer\RateExclusionStrategy;
 use App\Entity\Timesheet;
 use App\Entity\User;
 use App\Event\RecentActivityEvent;
-use App\Event\TimesheetDuplicatePostEvent;
-use App\Event\TimesheetDuplicatePreEvent;
 use App\Event\TimesheetMetaDefinitionEvent;
 use App\Form\API\TimesheetApiEditForm;
 use App\Repository\ActivityRepository;
@@ -534,13 +532,24 @@ final class TimesheetController extends BaseApiController
     #[OA\Response(response: 200, description: 'Duplicates a timesheet, resetting the export state only.', content: new OA\JsonContent(ref: '#/components/schemas/TimesheetEntity'))]
     #[OA\Parameter(name: 'id', in: 'path', description: 'Timesheet ID to duplicate', required: true)]
     #[Route(methods: ['PATCH'], path: '/{id}/duplicate', name: 'duplicate_timesheet', requirements: ['id' => '\d+'])]
-    public function duplicateAction(Timesheet $timesheet): Response
+    #[OA\RequestBody(content: new OA\JsonContent(properties: [new OA\Property(property: 'begin', type: 'string', description: 'For completed entries, send "original" to keep the interval or YYYY-MM-DDThh:mm:ss in the entry owner\'s timezone. Omit for standard duplication.')]))]
+    public function duplicateAction(Timesheet $timesheet, Request $request): Response
     {
-        $copyTimesheet = clone $timesheet;
+        $begin = $request->request->get('begin');
+        $destination = null;
+        if ($begin !== null && $begin !== 'original') {
+            $format = 'Y-m-d\TH:i:s';
+            $timezone = $this->getDateTimeFactory($timesheet->getUser())->getTimezone();
+            if (!\is_string($begin) || str_contains($begin, "\0")) {
+                throw new BadRequestHttpException('Invalid local start time.');
+            }
+            $destination = \DateTime::createFromFormat('!' . $format, $begin, $timezone);
+            if ($destination === false || $destination->format($format) !== $begin) {
+                throw new BadRequestHttpException('Invalid local start time.');
+            }
+        }
 
-        $this->dispatcher->dispatch(new TimesheetDuplicatePreEvent($copyTimesheet, $timesheet));
-        $this->service->saveTimesheet($copyTimesheet);
-        $this->dispatcher->dispatch(new TimesheetDuplicatePostEvent($copyTimesheet, $timesheet));
+        $copyTimesheet = $this->service->duplicateTimesheet($timesheet, $request->request->has('begin'), $destination);
 
         return $this->renderEntity($copyTimesheet, self::GROUPS_ENTITY);
     }
