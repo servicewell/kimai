@@ -84,9 +84,11 @@ nonempty value replaces the entire built-in profile.
 Open your own calendar and choose **Connect Outlook**. Choose the work mailbox whose
 primary email matches your Kimai email. Timed meetings appear in the visible interval.
 In day and week views, each day shows recorded time on the left and calendar bookings on
-the right. Click a meeting with a remembered series assignment to record its scheduled
-interval. You can also record upcoming or ongoing meetings when Kimai allows future time
-entries. Meetings that need review open the time-entry dialog, where you can choose the
+the right. Before a meeting starts, clicking it opens the form with its scheduled times
+and any valid saved series assignment. Choose Save to record it in advance when Kimai
+allows future entries. From the scheduled start, one click records the full interval
+with a valid saved series assignment if Kimai allows the scheduled end time.
+Meetings that need review open the time-entry dialog, where you can choose the
 customer, project and activity and optionally remember them for the series.
 Choose **Reconnect Outlook** in your profile preferences or the calendar error message
 to renew access to the same mailbox and keep your series assignments and customer choices.

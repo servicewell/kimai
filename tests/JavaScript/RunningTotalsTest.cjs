@@ -58,6 +58,16 @@ function createCalendar(now, dates, timezone = 'UTC', clipboard) {
     return { calendar, headers };
 }
 
+test('a loaded Outlook booking switches from the form to quick recording exactly at its start', () => {
+    const { calendar } = createCalendar('2026-12-04T10:00:00Z', []);
+    const start = Date.parse('2026-12-04T11:00:00+01:00');
+    const action = { from: start / 1000, version: 'saved-series' };
+    assert.equal(calendar.canQuickRecordOutlook(action, start - 1), false);
+    assert.equal(calendar.canQuickRecordOutlook(action, start), true);
+    assert.equal(calendar.canQuickRecordOutlook(action, start + 1), true);
+    assert.equal(calendar.canQuickRecordOutlook(null, start), false);
+});
+
 test('calendar uses the customer color ahead of the project and activity colors', () => {
     const { calendar } = createCalendar('2026-11-24T10:00:00Z', []);
     const customer = { name: 'Customer', color: '#357ecd', 'color-safe': '#663399' };

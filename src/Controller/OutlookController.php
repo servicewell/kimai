@@ -120,7 +120,7 @@ final class OutlookController extends AbstractController
                 $subject = $meeting->subject ?? $this->translator->trans('outlook.busy');
                 $title = 'Outlook · ' . $subject;
                 $url = null;
-                $version = null;
+                $quickRecord = null;
                 $recorded = $recordings[$connection->key($meeting->occurrence)] ?? null;
                 if ($recorded !== null) {
                     $title .= ' · ' . $this->translator->trans('outlook.recorded');
@@ -133,11 +133,11 @@ final class OutlookController extends AbstractController
                     if ($assignment !== null) {
                         [$project, $activity] = $assignment;
                         $title .= ' · ' . $project->getCustomer()?->getName() . ' / ' . $project->getName() . ' / ' . $activity->getName();
-                        $version = $recorder->version($connection, $meeting);
+                        $quickRecord = ['from' => $meeting->begin->getTimestamp(), 'version' => $recorder->version($connection, $meeting)];
                     }
                 }
                 $result[] = ['id' => $meeting->id, 'start' => $meeting->begin->setTimezone($zone)->format(DATE_ATOM), 'end' => $meeting->end->setTimezone($zone)->format(DATE_ATOM),
-                    'title' => $title, 'subject' => $subject, 'recorded' => $recorded !== null, 'url' => $url, 'quickVersion' => $version];
+                    'title' => $title, 'subject' => $subject, 'recorded' => $recorded !== null, 'url' => $url, 'quickRecord' => $quickRecord];
             }
             $response = new JsonResponse($result);
         } catch (\Exception) {

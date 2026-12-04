@@ -158,11 +158,11 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         $token = $page->filter('#outlook-visible')->attr('data-record-token');
         self::assertNotNull($token);
         $this->request($client, '/outlook/events?start=2026-10-23&end=2026-10-26');
-        /** @var list<array{id: string, url: string, quickVersion: ?string}> $feed */
+        /** @var list<array{id: string, url: string, quickRecord: array{version: string}}> $feed */
         $feed = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
         $events = array_column($feed, null, 'id');
         $url = $events['second']['url'];
-        $values = ['_token' => $token, 'outlook_quick' => $events['second']['quickVersion']];
+        $values = ['_token' => $token, 'outlook_quick' => $events['second']['quickRecord']['version']];
         $records = $this->getEntityManager()->getRepository(OutlookRecording::class);
         $reads = $http->getRequestsCount();
         $client->xmlHttpRequest('POST', $url, ['outlook_quick' => $values['outlook_quick']]);
@@ -193,14 +193,14 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         self::assertSame(2, $records->count([]));
 
         // The private occurrence overlaps the newly recorded one.
-        $client->xmlHttpRequest('POST', $events['private']['url'], ['_token' => $token, 'outlook_quick' => $events['private']['quickVersion']]);
+        $client->xmlHttpRequest('POST', $events['private']['url'], ['_token' => $token, 'outlook_quick' => $events['private']['quickRecord']['version']]);
         self::assertResponseStatusCodeSame(409);
         self::assertSame(2, $records->count([]));
         $modal = $client->request('GET', $events['private']['url'] . '&review=1', server: ['HTTP_X_REQUESTED_WITH' => 'Kimai-Modal']);
         self::assertCount(1, $modal->filter('#form_modal form .invalid-feedback'));
     }
 
-    public function testQuickRecordingBeforeTheMeetingEnds(): void
+    public function testMappedBookingRequiresFormBeforeStartAndRecordsFullIntervalFromStart(): void
     {
         $client = $this->getClientForAuthenticatedUser();
         self::assertInstanceOf(\Symfony\Bundle\FrameworkBundle\KernelBrowser::class, $client);
@@ -214,6 +214,12 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
         $connection = $accounts->connection($this->getUserByRole());
         self::assertNotNull($connection);
         $connection->remember('series', 1, 1, 1);
+        // Kimai shows the customer selector when there is a choice to make.
+        $other = new Customer('Another customer');
+        $other->setCountry('SE');
+        $other->setCurrency('SEK');
+        $other->setTimezone('Europe/Stockholm');
+        $this->getEntityManager()->persist($other);
         $this->getEntityManager()->flush();
         $page = $this->request($client, '/calendar/');
         $token = $page->filter('#outlook-visible')->attr('data-record-token');
@@ -229,11 +235,30 @@ final class OutlookControllerTest extends AbstractControllerBaseTestCase
                 new MockResponse(json_encode($event, JSON_THROW_ON_ERROR)),
             ]);
             $this->request($client, '/outlook/events?start=' . $begin->format('Y-m-d') . '&end=' . $end->modify('+1 day')->format('Y-m-d'));
-            /** @var list<array{url: string, quickVersion: ?string}> $rows */
+            /** @var list<array{url: string, quickRecord: array{from: int, version: string}}> $rows */
             $rows = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
-            self::assertNotNull($rows[0]['quickVersion']);
-            $client->xmlHttpRequest('POST', $rows[0]['url'], ['outlook_quick' => $rows[0]['quickVersion'], '_token' => $token]);
-            self::assertResponseStatusCodeSame(204);
+            self::assertSame($begin->getTimestamp(), $rows[0]['quickRecord']['from']);
+            $client->xmlHttpRequest('POST', $rows[0]['url'], ['outlook_quick' => $rows[0]['quickRecord']['version'], '_token' => $token]);
+            if ($offset === '+1 day') {
+                self::assertResponseStatusCodeSame(409);
+                self::assertSame(1, $this->getEntityManager()->getRepository(OutlookRecording::class)->count([]));
+                $http->setResponseFactory(static fn () => new MockResponse(json_encode($event, JSON_THROW_ON_ERROR)));
+                $client->request('GET', $rows[0]['url']);
+                $form = $client->getCrawler()->filter('form[name=timesheet_edit_form]')->form();
+                $values = $form->getPhpValues()['timesheet_edit_form'];
+                self::assertSame('1', $values['customer']);
+                self::assertSame('1', $values['project']);
+                self::assertSame('1', $values['activity']);
+                $client->submit($form);
+                self::assertResponseRedirects();
+            } else {
+                self::assertResponseStatusCodeSame(204);
+            }
+            self::assertIsString($event['iCalUId']);
+            $recording = $this->getEntityManager()->getRepository(OutlookRecording::class)->findOneBy(['occurrence' => $connection->key($event['iCalUId'])]);
+            self::assertNotNull($recording);
+            self::assertSame($begin->getTimestamp(), $recording->entry()->getBegin()?->getTimestamp());
+            self::assertSame($end->getTimestamp(), $recording->entry()->getEnd()?->getTimestamp());
         }
         self::assertSame(2, $this->getEntityManager()->getRepository(OutlookRecording::class)->count([]));
     }

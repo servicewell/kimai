@@ -296,11 +296,12 @@ export default class KimaiCalendar {
             eventContent: ({event, view, timeText}, h) => {
                 if (event.source?.id === 'outlook' && view.type.startsWith('timeGrid')) {
                     const info = event.extendedProps;
-                    const label = info.quickVersion ? outlook.dataset.record + ' · ' + event.title : event.title;
+                    const quick = this.canQuickRecordOutlook(info.quickRecord);
+                    const label = quick ? outlook.dataset.record + ' · ' + event.title : event.title;
                     return h('div', {className: 'outlook-tile', title: label}, [
                         h('span', {className: 'fc-event-time'}, timeText),
                         h('span', {className: 'fc-event-title'}, (info.recorded ? '✓ ' : '') + info.subject),
-                        info.quickVersion && h('span', {className: 'visually-hidden'}, label),
+                        quick && h('span', {className: 'visually-hidden'}, label),
                     ]);
                 }
             },
@@ -599,8 +600,8 @@ export default class KimaiCalendar {
                 return;
             }
             jsEvent.preventDefault();
-            if (event.extendedProps.quickVersion) {
-                this.recordOutlookMeeting(el, event.url, event.extendedProps.quickVersion, outlook.dataset.recordToken);
+            if (this.canQuickRecordOutlook(event.extendedProps.quickRecord)) {
+                this.recordOutlookMeeting(el, event.url, event.extendedProps.quickRecord.version, outlook.dataset.recordToken);
             } else if (event.url) {
                 MODAL.openUrlInModal(event.url);
             }
@@ -640,6 +641,10 @@ export default class KimaiCalendar {
                 updateLanes();
             });
         }
+    }
+
+    canQuickRecordOutlook(quickRecord, now = Date.now()) {
+        return !!quickRecord && now >= quickRecord.from * 1000;
     }
 
     async recordOutlookMeeting(element, url, version, token) {
