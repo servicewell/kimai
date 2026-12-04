@@ -73,22 +73,8 @@ final class TimesheetBudgetUsedValidator extends ConstraintValidator
 
         $id = $value->getId();
 
-        // when changing the date via the calendar and/or the API, the duration will not be reset by the
-        // duration calculator (which runs after validation!) so we manually reset the duration before
-
-        // ------------------------------------------------------------------------
-        // Old solution (buggy) - duration MAY NOT BE RESET!
-        // this will cause the timesheet to be deleted in the Weekly-QuickEntry-Flow
-        // ------------------------------------------------------------------------
-        // $timesheet->setDuration(null);
-        // $duration = $timesheet->getDuration();
-
-        // another possible solution is cloning the timesheet
-        // $timesheet = clone $timesheet;
-        // $timesheet->setDuration(null);
-        // $duration = $timesheet->getDuration();
-
-        $duration = $value->getCalculatedDuration();
+        // Ordinary edits can have a stale stored duration. Calendar copies retain it when rounding is disabled.
+        $duration = $value->isTimeRoundingEnabled() ? $value->getCalculatedDuration() : $value->getDuration();
 
         $timeRate = $this->rateService->calculate($value);
         $rate = $timeRate->getRate();

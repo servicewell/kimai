@@ -173,6 +173,50 @@ class TimesheetBudgetUsedValidatorTest extends ConstraintValidatorTestCase
         $this->assertNoViolation();
     }
 
+    /**
+     * @return iterable<string, array{int, bool, bool}>
+     */
+    public static function projectBudgetAfterRoundingChange(): iterable
+    {
+        yield 'calendar copy exceeds remaining ten minutes' => [25, false, true];
+        yield 'calendar copy fits exactly' => [30, false, false];
+        yield 'ordinary validation recalculates the eight-minute interval' => [25, true, false];
+    }
+
+    #[DataProvider('projectBudgetAfterRoundingChange')]
+    public function testProjectBudgetAfterRoundingChange(int $budgetMinutes, bool $roundingEnabled, bool $expectViolation): void
+    {
+        $project = new Project();
+        $project->setCustomer(new Customer('Example'));
+        $project->setTimeBudget($budgetMinutes * 60);
+        $spent = new ProjectStatistic();
+        $spent->setDurationBillable(15 * 60);
+        $model = new ProjectBudgetStatisticModel($project);
+        $model->setStatistic($spent);
+        $model->setStatisticTotal($spent);
+        $this->validator = $this->createValidator(false, projectStatisticModel: $model);
+        $this->validator->initialize($this->context);
+
+        $timesheet = new Timesheet();
+        $timesheet->setProject($project);
+        $timesheet->setUser(new User());
+        $timesheet->setBegin(new DateTime('2025-08-06 09:00'));
+        $timesheet->setEnd(new DateTime('2025-08-06 09:08'));
+        $timesheet->setDuration(15 * 60);
+        $timesheet->setTimeRoundingEnabled($roundingEnabled);
+
+        $this->validator->validate($timesheet, new TimesheetBudgetUsed());
+
+        if ($expectViolation) {
+            $this->buildViolation('Sorry, the budget is used up.')
+                ->atPath('property.path.project')
+                ->setParameters(['%used%' => '0:15', '%budget%' => '0:25', '%free%' => '0:10'])
+                ->assertRaised();
+        } else {
+            $this->assertNoViolation();
+        }
+    }
+
     public function testWithAllowedOverbooking(): void
     {
         $this->validator = $this->createValidator(true);

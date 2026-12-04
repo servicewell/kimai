@@ -28,12 +28,15 @@ final class DurationCalculator implements CalculatorInterface
             return;
         }
 
-        $duration = $record->getCalculatedDuration();
-        $record->setDuration($duration);
+        if (!$record->isTimeRoundingEnabled()) {
+            // Copies have a stored duration. Split entries request a fresh calculation.
+            $record->setDuration($record->getDuration());
 
-        if ($record->isTimeRoundingEnabled()) {
-            $this->roundings->applyRoundings($record);
+            return;
         }
+
+        $record->setDuration($record->getCalculatedDuration());
+        $this->roundings->applyRoundings($record);
     }
 
     public function getPriority(): int
