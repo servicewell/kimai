@@ -70,11 +70,12 @@ final class UserVoter extends Voter
 
         if ($attribute === 'day_note_view' || $attribute === 'day_note_edit') {
             $isOwnDay = $user->getId() !== null && $user->getId() === $subject->getId();
-            if ($isOwnDay || $user->isAdmin(false) || $user->isTeamleadOfUser($subject)) {
-                return true;
+            if ($attribute === 'day_note_edit') {
+                return $isOwnDay || $user->isAdmin(false) || $user->isTeamleadOfUser($subject);
             }
 
-            return $attribute === 'day_note_view' && $this->permissionManager->hasRolePermission($user, 'view_all_day_notes');
+            return $isOwnDay || ($this->permissionManager->hasRolePermission($user, 'view_other_timesheet')
+                && $this->permissionManager->checkUserAccess($subject, $user));
         }
 
         if ($attribute === 'contract') {

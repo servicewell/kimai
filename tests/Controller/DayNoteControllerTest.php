@@ -125,10 +125,10 @@ final class DayNoteControllerTest extends AbstractControllerBaseTestCase
         return $notes[$date]['revision'];
     }
 
-    public function testDesignatedFinancePermissionIsReadOnly(): void
+    public function testTimesheetReaderCanReadDayNotesWithoutEditAccess(): void
     {
         $client = $this->getClientForAuthenticatedUser();
-        $this->grantPermissions(User::ROLE_USER, 'ROLE_DAY_NOTE_FINANCE', ['view_other_timesheet', 'view_other_reporting', 'view_all_data', 'view_all_day_notes']);
+        $this->grantPermissions(User::ROLE_USER, 'ROLE_FINANCE', ['view_other_timesheet', 'view_other_reporting', 'view_all_data']);
         $id = $this->getUserByRole(User::ROLE_ADMIN)->getId();
         $feed = '/day-notes/' . $id;
         $this->request($client, $feed, 'GET', ['from' => '2030-10-10', 'until' => '2030-10-16']);
