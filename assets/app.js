@@ -4,6 +4,7 @@ require('./sass/_app.scss');
 // ------ Kimai itself ------
 require('./js/KimaiWebLoader.js');
 require('./js/compact-menu.js');
+require('./js/widgets/DayNotes.js');
 global.KimaiPaginatedBoxWidget = require('./js/widgets/KimaiPaginatedBoxWidget').default;
 global.KimaiReloadPageWidget = require('./js/widgets/KimaiReloadPageWidget').default;
 global.KimaiColor = require('./js/widgets/KimaiColor').default;

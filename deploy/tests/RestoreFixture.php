@@ -78,6 +78,7 @@ if (($argv[1] ?? '') === 'seed') {
     $connection = new App\Entity\OutlookConnection($user, hash('sha256', 'fixture-mailbox'), 'PRODUCTION_SENTINEL encrypted grant');
     $connection->remember('fixture-series', 1, 1, 1);
     $manager->persist($connection);
+    $manager->persist(new App\Entity\DayNote($user, new DateTimeImmutable('2026-10-01'), 'PRODUCTION_SENTINEL private day note'));
     $token = new App\Entity\AccessToken($user, 'PRODUCTION_SENTINEL access token');
     $token->setName('PRODUCTION_SENTINEL token name');
     $manager->persist($token);
@@ -108,9 +109,9 @@ if (($argv[1] ?? '') === 'seed') {
     exit;
 }
 
-foreach (['kimai2_outlook_connection', 'kimai2_outlook_recording'] as $table) {
+foreach (['kimai2_outlook_connection', 'kimai2_outlook_recording', 'kimai2_day_notes'] as $table) {
     if ((int) $db->fetchOne('SELECT COUNT(*) FROM ' . $table) !== 0) {
-        throw new RuntimeException('Outlook data survived sanitization.');
+        throw new RuntimeException('Private data survived sanitization in ' . $table);
     }
 }
 

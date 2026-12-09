@@ -109,6 +109,22 @@ class UserVoterTest extends AbstractVoterTestCase
         ];
     }
 
+    public function testDayNotesAreScopedToTheLedTeam(): void
+    {
+        $lead = self::getUser(1, User::ROLE_TEAMLEAD);
+        $member = self::getUser(2, User::ROLE_USER);
+        $other = self::getUser(3, User::ROLE_USER);
+        $team = new \App\Entity\Team('Engineering');
+        $team->addTeamlead($lead);
+        $team->addUser($member);
+        foreach (['day_note_view', 'day_note_edit'] as $attribute) {
+            $this->testVote($member, $member, $attribute, VoterInterface::ACCESS_GRANTED);
+            $this->testVote($member, $other, $attribute, VoterInterface::ACCESS_DENIED);
+            $this->testVote($lead, $member, $attribute, VoterInterface::ACCESS_GRANTED);
+            $this->testVote($lead, $other, $attribute, VoterInterface::ACCESS_DENIED);
+        }
+    }
+
     public function testViewTeamMember(): void
     {
         $userMock = $this->createMock(User::class);

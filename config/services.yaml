@@ -240,6 +240,10 @@ services:
         factory: ['@doctrine.orm.entity_manager', getRepository]
         arguments: ['App\Entity\Bookmark']
 
+    App\Repository\DayNoteRepository:
+        factory: ['@doctrine.orm.entity_manager', getRepository]
+        arguments: [App\Entity\DayNote]
+
     App\Repository\WorkingTimeRepository:
         class: App\Repository\WorkingTimeRepository
         factory: ['@doctrine.orm.entity_manager', getRepository]

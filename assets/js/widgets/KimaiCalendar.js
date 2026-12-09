@@ -446,7 +446,7 @@ export default class KimaiCalendar {
                     // Day-clicks are always triggered, unless a selection was created.
                     // So clicking in a day (month view) or any slot (week and day view) will trigger a dayClick
                     // BEFORE triggering a select - make sure not two create dialogs are requested
-                    if (dateClickInfo.view.type !== 'dayGridMonth') {
+                    if (dateClickInfo.view.type !== 'dayGridMonth' || dateClickInfo.jsEvent.target.closest('[data-note-date]')) {
                         return;
                     }
 

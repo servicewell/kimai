@@ -1,0 +1,27 @@
+{% if is_granted('day_note_view', user) %}
+    {% set editable = is_granted('day_note_edit', user) %}
+    <div id="day-notes" data-feed="{{ path('day_notes', {id: user.id}) }}"
+         data-label="{{ 'day_note.title'|trans }}" data-person="{{ user.displayName }}"
+         data-error="{{ 'day_note.error'|trans }}" data-conflict="{{ 'day_note.conflict'|trans }}"
+         {% if editable %}data-token="{{ csrf_token('day_note_' ~ user.id) }}"{% endif %}>
+        <div class="text-danger" role="alert" data-note-error></div>
+        <dialog class="border rounded p-3 shadow bg-body text-body" aria-labelledby="day-note-title">
+            <h3 id="day-note-title">{{ 'day_note.title'|trans }}</h3>
+            {% if editable %}
+                <form>
+                    <label class="form-label" for="day-note-text" data-note-person></label>
+                    <textarea id="day-note-text" class="form-control" rows="3" maxlength="{{ constant('App\\Entity\\DayNote::MAX_LENGTH') }}"></textarea>
+                    <div class="text-danger" role="alert"></div>
+                    <div class="d-flex gap-2 justify-content-end mt-3">
+                        <button class="btn" type="button" data-cancel>{{ 'cancel'|trans }}</button>
+                        <button class="btn btn-primary" type="submit">{{ 'action.save'|trans }}</button>
+                    </div>
+                </form>
+            {% else %}
+                <p class="form-label" data-note-person></p>
+                <p class="day-note-full-text" data-note-text></p>
+                <button class="btn" type="button" data-cancel>{{ 'action.close'|trans }}</button>
+            {% endif %}
+        </dialog>
+    </div>
+{% endif %}

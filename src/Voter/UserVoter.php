@@ -22,6 +22,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
 final class UserVoter extends Voter
 {
     private const ALLOWED_ATTRIBUTES = [
+        'day_note_view',
+        'day_note_edit',
         'access_user',
         'view',
         'edit',
@@ -64,6 +66,15 @@ final class UserVoter extends Voter
 
         if (!($user instanceof User) || !($subject instanceof User)) {
             return false;
+        }
+
+        if ($attribute === 'day_note_view' || $attribute === 'day_note_edit') {
+            $isOwnDay = $user->getId() !== null && $user->getId() === $subject->getId();
+            if ($isOwnDay || $user->isAdmin(false) || $user->isTeamleadOfUser($subject)) {
+                return true;
+            }
+
+            return $attribute === 'day_note_view' && $this->permissionManager->hasRolePermission($user, 'view_all_day_notes');
         }
 
         if ($attribute === 'contract') {
