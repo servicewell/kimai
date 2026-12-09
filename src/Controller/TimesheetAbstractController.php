@@ -118,6 +118,7 @@ abstract class TimesheetAbstractController extends AbstractController
         $page->setActionName($this->getActionName());
 
         return $this->render('timesheet/index.html.twig', [
+            'noteUser' => $includeRunning ? $this->getUser() : (\count($query->getUsers()) === 1 ? $query->getUsers()[0] : null),
             'view_rate' => $canSeeRate,
             'page_setup' => $page,
             'dataTable' => $table,

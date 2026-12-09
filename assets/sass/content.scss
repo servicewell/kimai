@@ -109,3 +109,149 @@ table.dataTable thead > tr > th.hw-min {
         background-color: var(--tblr-bg-surface-dark);
     }
 }
+#timesheet_calendar .fc-daygrid-day-top {
+    align-items: center;
+    justify-content: space-between;
+
+    [data-note-date] {
+        display: inline-flex;
+        min-width: 0;
+        margin-inline-start: .125rem;
+        position: relative;
+        z-index: 4; // Match FullCalendar's clickable day number above the event layer.
+    }
+
+    .day-note-marker {
+        min-width: 0;
+        justify-content: flex-start;
+    }
+
+    .day-note-preview {
+        max-width: 5ch;
+    }
+}
+
+#timesheet_calendar .fc-daygrid-week-number {
+    // Let the date and note share the space left by the week number.
+    position: relative;
+    float: inline-start;
+}
+
+.day-note-marker {
+    display: inline-flex;
+    align-items: baseline;
+    gap: .2em;
+    max-width: min(100%, 13rem);
+    padding: .15rem .35rem;
+    border: 0;
+    border-radius: .25rem;
+    color: var(--tblr-secondary-color);
+    background: transparent;
+    font: inherit;
+    font-size: .75rem;
+    line-height: 1.25;
+    vertical-align: middle;
+    text-align: start;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.report-day-note {
+    display: block;
+    contain: inline-size; // The date sets the column width even when a note is long.
+}
+
+#timesheet_calendar,
+.report-day-note {
+    .day-note-marker {
+        align-items: center;
+        justify-content: center;
+        min-width: 1.5rem;
+        min-height: 1.5rem;
+        padding: .125rem;
+        font-size: inherit;
+        line-height: 1;
+    }
+
+    .day-note-marker.has-note {
+        color: light-dark(#946100, #ffd25c);
+        background: transparent;
+    }
+}
+
+#timesheet_calendar {
+    .day-note-marker:not(.has-note) {
+        color: light-dark(#667382, #adbaca);
+    }
+
+    .day-note-preview {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .fc-col-header-cell [data-note-date] {
+        display: block;
+        padding-inline: .125rem;
+        text-align: center;
+        contain: inline-size;
+    }
+
+    // Keep daily totals aligned when a reader sees notes on only some days.
+    .fc-col-header tr:has(.day-note-marker) [data-note-date] {
+        min-height: 1.5rem;
+    }
+
+    .fc-col-header-cell .day-note-marker {
+        max-width: 100%;
+        font-weight: normal;
+    }
+
+    .fc-timeGridWeek-view .day-note-preview {
+        max-width: 9ch;
+    }
+}
+
+.report-day-note .day-note-preview {
+    display: none;
+}
+
+.report-note-toggle:has(input:checked) ~ table .report-day-note:has(.has-note) {
+    contain: none;
+
+    .day-note-marker {
+        flex-direction: column;
+        line-height: 1.3;
+    }
+
+    .day-note-preview {
+        display: block;
+        width: max-content;
+        max-width: 10rem;
+        font-size: .75rem;
+        font-weight: normal;
+        letter-spacing: normal;
+        text-transform: none;
+        text-align: center;
+    }
+}
+
+@media (hover: hover) and (pointer: fine) {
+    th:not(:hover):not(:focus-within) .report-day-note {
+        .day-note-marker:not(.has-note) {
+            opacity: 0;
+        }
+    }
+}
+
+.day-note-full-text {
+    max-width: min(28rem, 75vw);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.day-note-marker.has-note {
+    color: #493811;
+    background: #fff0ac;
+}

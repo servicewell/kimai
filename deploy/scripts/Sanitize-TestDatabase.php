@@ -149,6 +149,7 @@ if ($profile === 'business') {
 }
 $purge[] = 'kimai2_outlook_connection';
 $purge[] = 'kimai2_outlook_recording';
+$purge[] = 'kimai2_day_notes';
 
 function identifier(string $name): string
 {

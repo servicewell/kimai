@@ -109,6 +109,45 @@ class UserVoterTest extends AbstractVoterTestCase
         ];
     }
 
+    public function testDayNotesAreScopedToTheLedTeam(): void
+    {
+        $lead = self::getUser(1, User::ROLE_TEAMLEAD);
+        $member = self::getUser(2, User::ROLE_USER);
+        $other = self::getUser(3, User::ROLE_USER);
+        $member->setEnabled(true);
+        $other->setEnabled(true);
+        $team = new Team('Engineering');
+        $team->addTeamlead($lead);
+        $team->addUser($member);
+        (new Team('Support'))->addUser($other);
+        foreach (['day_note_view', 'day_note_edit'] as $attribute) {
+            $this->testVote($member, $member, $attribute, VoterInterface::ACCESS_GRANTED);
+            $this->testVote($member, $other, $attribute, VoterInterface::ACCESS_DENIED);
+            $this->testVote($lead, $member, $attribute, VoterInterface::ACCESS_GRANTED);
+            $this->testVote($lead, $other, $attribute, VoterInterface::ACCESS_DENIED);
+        }
+    }
+
+    public function testDayNoteReadAndEditUseSeparatePermissions(): void
+    {
+        $lead = self::getUser(1, User::ROLE_TEAMLEAD);
+        $member = self::getUser(2, User::ROLE_USER);
+        $member->setEnabled(true);
+        $team = new Team('Engineering');
+        $team->addTeamlead($lead);
+        $team->addUser($member);
+        $voter = new UserVoter($this->getRolePermissionManager([], true));
+        $token = new UsernamePasswordToken($lead, 'bar', $lead->getRoles());
+
+        self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($token, $member, ['day_note_view']));
+        self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($token, $member, ['day_note_edit']));
+
+        $unassigned = self::getUser(3, User::ROLE_USER);
+        $unassigned->setEnabled(true);
+        $this->testVote($lead, $unassigned, 'day_note_view', VoterInterface::ACCESS_GRANTED);
+        $this->testVote($lead, $unassigned, 'day_note_edit', VoterInterface::ACCESS_DENIED);
+    }
+
     public function testViewTeamMember(): void
     {
         $userMock = $this->createMock(User::class);

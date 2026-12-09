@@ -2,6 +2,16 @@
 {% import "macros/widgets.html.twig" as widgets %}
 {% import "macros/datatables.html.twig" as tables %}
 
+{% block main %}
+    {% if noteUser is defined and noteUser is not null %}
+        {% include 'day_note/widget.html.twig' with {user: noteUser} only %}
+        {% if is_granted('report:user') and is_granted('day_note_view', noteUser) %}
+            <a class="btn btn-sm mb-2" href="{{ path('report_user_week', {user: noteUser.id}) }}">{{ 'report_user_week'|trans({}, 'reporting') }}</a>
+        {% endif %}
+    {% endif %}
+    {{ parent() }}
+{% endblock %}
+
 {% block datatable_outer %}
     {% set checkOverlappingDesc = false %}
     {% set checkOverlappingAsc = false %}
@@ -17,8 +27,10 @@
     {% set dayInternalRate = {} %}
     {% set dayHourlyRate = 0 %}
     {% set lastEntry = null %}
+    {% set noteDates = {} %}
 
     {% for entry in dataTable %}
+        {% set noteDate = entry.begin|date('Y-m-d', app.user.timezone) %}
         {%- if day is same as(null) -%}
             {% set day = entry.begin|date_short %}
         {% endif %}
@@ -39,6 +51,7 @@
                 {% endfor %}
             </tr>
         {% endblock %}
+        {% set noteDates = noteDates|merge({(noteDate): true}) %}
         {%- if entry.end -%}
             {% if dayRate[customerCurrency] is not defined %}
                 {% set dayRate = dayRate|merge({(customerCurrency): 0}) %}
@@ -96,6 +109,9 @@
         {% endif %}
     {% elseif column == 'date' %}
         {{ entry.begin|date_short }}
+        {% if noteUser is defined and noteUser == entry.user and noteDates[noteDate] is not defined %}
+            <span data-note-date="{{ noteDate }}"></span>
+        {% endif %}
     {% elseif column == 'starttime' %}
         {{ entry.begin|time }}
     {% elseif column == 'endtime' %}

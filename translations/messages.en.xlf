@@ -2,6 +2,22 @@
 <xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" version="1.2">
   <file source-language="en" target-language="en" datatype="plaintext" original="messages.en.xlf">
     <body>
+      <trans-unit id="day_note.show_text" resname="day_note.show_text">
+        <source>day_note.show_text</source>
+        <target>Show note text</target>
+      </trans-unit>
+      <trans-unit id="day_note.title" resname="day_note.title">
+        <source>day_note.title</source>
+        <target>Day note</target>
+      </trans-unit>
+      <trans-unit id="day_note.error" resname="day_note.error">
+        <source>day_note.error</source>
+        <target>Could not load or save day notes. Reload the page and try again.</target>
+      </trans-unit>
+      <trans-unit id="day_note.conflict" resname="day_note.conflict">
+        <source>day_note.conflict</source>
+        <target>Another editor changed this note. Copy your text, close the editor and reopen the note.</target>
+      </trans-unit>
       <trans-unit id="outlook.booking_lane" resname="outlook.booking_lane">
         <source>outlook.booking_lane</source>
         <target>Calendar</target>

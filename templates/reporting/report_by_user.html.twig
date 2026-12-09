@@ -1,10 +1,18 @@
 {% extends 'reporting/report_by_user_layout.html.twig' %}
 
 {% block report_content %}
+    {% include 'day_note/widget.html.twig' %}
+    {% if is_granted('day_note_view', user) %}
+        <label class="form-check form-switch m-2 report-note-toggle">
+            <input type="checkbox" class="form-check-input">
+            <span class="form-check-label">{{ 'day_note.show_text'|trans }}</span>
+        </label>
+    {% endif %}
     {% embed 'reporting/report_by_user_data.html.twig' with {with_links: true} %}
         {% block period_name %}
-            <th class="text-center text-nowrap{% if column is weekend %} weekend{% endif %}{% if column is today %} today{% endif %}">
+            <th class="text-center text-nowrap align-top{% if column is weekend %} weekend{% endif %}{% if column is today %} today{% endif %}">
                 {{ column|date_weekday }}
+                <span class="report-day-note" data-note-date="{{ column|report_date }}"></span>
             </th>
         {% endblock %}
         {% block upper_left %}&nbsp;{% endblock %}
